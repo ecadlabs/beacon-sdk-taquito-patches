@@ -11,7 +11,7 @@ export const tezosSaplingIosList = [
     shortName: 'AirGap',
     color: 'rgb(4, 235, 204)',
     logo: 'ios-airgap.png',
-    universalLink: 'https://wallet.airgap.it',
+    universalLink: 'https://airgap.it',
     deepLink: 'airgap-wallet://'
   }
 ]

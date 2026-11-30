@@ -67,18 +67,20 @@ function setWallet(newWallet: MergedWallet, wallet: Wallet) {
 
 export function arrangeTopWallets(arr: MergedWallet[], walletIds: string[]): MergedWallet[] {
   const idsToMoveToFront = walletIds.slice(0, 4)
-  const itemsToMoveToFront = []
-  const itemsToSortByName = []
+  const itemsToMoveToFront: (MergedWallet | undefined)[] = []
+  const itemsToSortByName: MergedWallet[] = []
 
   for (const item of arr) {
     let position: number | undefined
     idsToMoveToFront.some((id, index) => {
       const isWallet = item.key.startsWith(id)
-      if (isWallet) {
+      if (isWallet && itemsToMoveToFront[index] === undefined) {
         position = index
+
+        return true
       }
 
-      return isWallet
+      return false
     })
 
     if (typeof position !== 'undefined') {
@@ -98,7 +100,11 @@ export function arrangeTopWallets(arr: MergedWallet[], walletIds: string[]): Mer
     }
   })
 
-  return [...itemsToMoveToFront, ...itemsToSortByName]
+  const matchedTopWallets = itemsToMoveToFront.filter(
+    (entry): entry is MergedWallet => entry !== undefined
+  )
+
+  return [...matchedTopWallets, ...itemsToSortByName]
 }
 
 export function mergeWallets(wallets: Wallet[]): MergedWallet[] {

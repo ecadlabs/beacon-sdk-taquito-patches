@@ -114,6 +114,7 @@ import {
   UnknownBeaconError
 } from '@ecadlabs/beacon-core'
 import {
+  assertSignPayloadConsistent,
   getAddressFromPublicKey,
   ExposedPromise,
   generateGUID,
@@ -3703,48 +3704,28 @@ export class DAppClient extends Client {
       })
     }
 
-    const signingType = ((): SigningType => {
-      switch (input.signingType) {
-        case SigningType.OPERATION:
-          if (!payload.startsWith('03')) {
-            throw new ParametersInvalidBeaconError({
-              description:
-                'When using signing type "OPERATION", the payload must start with prefix "03"',
-              errorOrigin: 'local',
-              id: '',
-              senderId: '',
-              version: '2'
-            })
-          }
+    const requestedSigningType = input.signingType ?? SigningType.RAW
+    let normalizedPayload: string
+    try {
+      normalizedPayload = assertSignPayloadConsistent(requestedSigningType, payload)
+    } catch (error) {
+      throw new ParametersInvalidBeaconError({
+        description: error instanceof Error ? error.message : 'Invalid sign payload request',
+        errorOrigin: 'local',
+        id: '',
+        senderId: '',
+        version: '2'
+      })
+    }
 
-          return SigningType.OPERATION
-
-        case SigningType.MICHELINE:
-          if (!payload.startsWith('05')) {
-            throw new ParametersInvalidBeaconError({
-              description:
-                'When using signing type "MICHELINE", the payload must start with prefix "05"',
-              errorOrigin: 'local',
-              id: '',
-              senderId: '',
-              version: '2'
-            })
-          }
-
-          return SigningType.MICHELINE
-
-        case SigningType.RAW:
-        default:
-          return SigningType.RAW
-      }
-    })()
+    const signingType: SigningType = requestedSigningType
 
     this.analytics.track('event', 'DAppClient', 'Signature requested')
 
     const request: SignPayloadRequestInput = {
       type: BeaconMessageType.SignPayloadRequest,
       signingType,
-      payload,
+      payload: normalizedPayload,
       sourceAddress: input.sourceAddress || activeAccount.address
     }
     const res = (await this.checkMakeRequest())

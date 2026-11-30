@@ -46,24 +46,6 @@ export const tezosExtensionList = [
 
 export const tezosWebList = [
   {
-    key: 'metamask_tezos_web',
-    name: 'MetaMask',
-    shortName: 'MetaMask',
-    color: '',
-    logo: 'web-metamask.png',
-    links: {
-      [NetworkType.MAINNET]: 'https://metamask.tezos.com/',
-      [NetworkType.WEEKLYNET]: 'https://metamask.tezos.com/',
-      [NetworkType.DAILYNET]: 'https://metamask.tezos.com/',
-      [NetworkType.SEOULNET]: 'https://metamask.tezos.com/',
-      [NetworkType.SHADOWNET]: 'https://metamask.tezos.com/',
-      [NetworkType.TALLINNNET]: 'https://metamask.tezos.com/',
-      [NetworkType.TEZLINK_SHADOWNET]: 'https://metamask.tezos.com/',
-      [NetworkType.TEZOSX_PREVIEWNET]: 'https://previewnet.tezosx.nomadic-labs.com/',
-      [NetworkType.USHUAIANET]: 'https://metamask.tezos.com/'
-    }
-  },
-  {
     key: 'kukai_web',
     name: 'Kukai Wallet',
     shortName: 'Kukai',
@@ -72,43 +54,13 @@ export const tezosWebList = [
     supportedInteractionStandards: ['wallet_connect'],
     links: {
       [NetworkType.MAINNET]: 'https://wallet.kukai.app',
-      [NetworkType.WEEKLYNET]: 'https://weeklynet.kukai.app',
-      [NetworkType.DAILYNET]: 'https://dailynet.kukai.app',
-      [NetworkType.SEOULNET]: 'https://seoulnet.kukai.app',
       [NetworkType.SHADOWNET]: 'https://shadownet.kukai.app',
-      [NetworkType.TALLINNNET]: 'https://tallinnnet.kukai.app',
-      [NetworkType.TEZLINK_SHADOWNET]: 'https://shadownet-tezlink.kukai.app',
-      [NetworkType.TEZOSX_PREVIEWNET]: 'https://tezosx-previewnet.kukai.app',
-      [NetworkType.USHUAIANET]: 'https://ushuaianet.kukai.app'
-    }
-  },
-
-  {
-    key: 'tzsafe',
-    name: 'TzSafe',
-    shortName: 'TzSafe',
-    color: 'rgb(235, 52, 72)',
-    logo: 'tzsafe.svg',
-    links: {
-      [NetworkType.MAINNET]: 'https://tzsafe.marigold.dev',
-      [NetworkType.SHADOWNET]: '',
-      [NetworkType.TEZLINK_SHADOWNET]: '',
-      [NetworkType.TEZOSX_PREVIEWNET]: '',
-      [NetworkType.USHUAIANET]: ''
+      [NetworkType.TEZOSX_PREVIEWNET]: 'https://tezosx-previewnet.kukai.app'
     }
   }
 ]
 
 export const tezosDesktopList = [
-  {
-    key: 'infinity_wallet',
-    name: 'Infinity Wallet',
-    shortName: 'Infinity Wallet',
-    color: 'rgb(52, 147, 218)',
-    logo: 'infinity-wallet.png',
-    deepLink: 'infinity://',
-    downloadLink: 'https://infinitywallet.io/download'
-  },
   {
     key: 'umami_desktop',
     name: 'Umami',
@@ -117,15 +69,6 @@ export const tezosDesktopList = [
     logo: 'desktop-umami.png',
     deepLink: 'umami://',
     downloadLink: 'https://umamiwallet.com/#download'
-  },
-  {
-    key: 'atomex_desktop',
-    name: 'Atomex Wallet',
-    shortName: 'Atomex',
-    color: '',
-    logo: 'desktop-atomex.png',
-    deepLink: 'atomex://',
-    downloadLink: 'https://atomex.me/'
   }
 ]
 
@@ -136,7 +79,7 @@ export const tezosIosList = [
     shortName: 'AirGap',
     color: 'rgb(4, 235, 204)',
     logo: 'ios-airgap.png',
-    universalLink: 'https://wallet.airgap.it',
+    universalLink: 'https://airgap.it',
     deepLink: 'airgap-wallet://'
   },
   {
@@ -157,15 +100,6 @@ export const tezosIosList = [
     deepLink: 'temple://'
   },
   {
-    key: 'atomex_ios',
-    name: 'Atomex Wallet',
-    shortName: 'Atomex',
-    color: '',
-    logo: 'ios-atomex.png',
-    universalLink: 'https://atomex.me',
-    deepLink: 'atomex://'
-  },
-  {
     key: 'umami_ios',
     name: 'Umami Mobile',
     shortName: 'Umami Mobile',
@@ -183,16 +117,6 @@ export const tezosIosList = [
     logo: 'ios-trust.png',
     universalLink: 'https://link.trustwallet.com',
     deepLink: 'trust://'
-  },
-  {
-    key: 'exodus_mobile',
-    name: 'Exodus Mobile',
-    shortName: 'Exodus',
-    color: '',
-    logo: 'exodus.svg',
-    supportedInteractionStandards: ['beacon'],
-    deepLink: 'exodus://wc',
-    universalLink: 'https://www.exodus.com/'
   },
   {
     key: 'kukai_ios',

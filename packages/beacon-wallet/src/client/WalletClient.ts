@@ -13,11 +13,13 @@ import {
 } from '@ecadlabs/beacon-core'
 
 import {
+  assertSignPayloadConsistent,
   CONTRACT_PREFIX,
   ExposedPromise,
   generateGUID,
   getAddressFromPublicKey,
   isValidAddress,
+  SignPayloadConsistencyError,
   toHex
 } from '@ecadlabs/beacon-utils'
 
@@ -292,6 +294,13 @@ export class WalletClient extends Client {
             logger.error('sendAcknowledgeResponse', error)
           )
 
+          const v3ValidationError = this.validateV3SignPayloadRequest(typedMessage)
+          if (v3ValidationError) {
+            await this.respondError(typedMessage, v3ValidationError)
+
+            return
+          }
+
           try {
             await IncomingRequestInterceptor.intercept({
               message: typedMessage,
@@ -335,6 +344,13 @@ export class WalletClient extends Client {
             )
           }
 
+          const v2ValidationError = this.validateFlatSignPayloadRequest(typedMessage)
+          if (v2ValidationError) {
+            await this.respondError(typedMessage, v2ValidationError)
+
+            return
+          }
+
           try {
             await IncomingRequestInterceptor.intercept({
               message: typedMessage,
@@ -350,6 +366,70 @@ export class WalletClient extends Client {
     }
 
     return this._connect()
+  }
+
+  private mapSignPayloadConsistencyError(error: unknown): BeaconErrorType {
+    if (
+      error instanceof SignPayloadConsistencyError &&
+      error.code === 'SIGNATURE_TYPE_NOT_SUPPORTED'
+    ) {
+      return BeaconErrorType.SIGNATURE_TYPE_NOT_SUPPORTED
+    }
+
+    return BeaconErrorType.PARAMETERS_INVALID_ERROR
+  }
+
+  private validateFlatSignPayloadRequest(message: BeaconRequestMessage): BeaconErrorType | null {
+    if (message.type !== BeaconMessageType.SignPayloadRequest) {
+      return null
+    }
+
+    try {
+      assertSignPayloadConsistent(message.signingType, message.payload)
+
+      return null
+    } catch (error) {
+      return this.mapSignPayloadConsistencyError(error)
+    }
+  }
+
+  private validateV3SignPayloadRequest(message: BeaconMessageEnvelopeV3): BeaconErrorType | null {
+    const inner = message.message
+    if (inner.type !== BeaconMessageType.BlockchainRequest) {
+      return null
+    }
+
+    const blockchainIdentifier =
+      'blockchainIdentifier' in inner && typeof inner.blockchainIdentifier === 'string'
+        ? inner.blockchainIdentifier
+        : undefined
+    const isTezosRequest = blockchainIdentifier === 'tezos' || blockchainIdentifier === 'xtz'
+
+    const rawBlockchainData = 'blockchainData' in inner ? inner.blockchainData : undefined
+    if (typeof rawBlockchainData !== 'object' || rawBlockchainData === null) {
+      return isTezosRequest ? BeaconErrorType.PARAMETERS_INVALID_ERROR : null
+    }
+
+    const blockchainData = rawBlockchainData as Record<string, unknown>
+    if (typeof blockchainData.type !== 'string') {
+      if (isTezosRequest || 'type' in blockchainData) {
+        return BeaconErrorType.PARAMETERS_INVALID_ERROR
+      }
+
+      return null
+    }
+
+    if (blockchainData.type !== BeaconMessageType.SignPayloadRequest) {
+      return null
+    }
+
+    try {
+      assertSignPayloadConsistent(blockchainData.signingType, blockchainData.payload)
+
+      return null
+    } catch (error) {
+      return this.mapSignPayloadConsistencyError(error)
+    }
   }
 
   public override async destroy(): Promise<void> {
