@@ -17,7 +17,8 @@ describe('DAppClient.requestSignPayload consistency validation', () => {
     publicKey: 'edpkvGfVyVHcB6v1P3P1mB6P5v6yV6v1P3P1mB6P5v6yV6v1P3P1mB',
     network: { type: NetworkType.MAINNET },
     scopes: [],
-    connectedAt: Date.now()
+    connectedAt: Date.now(),
+    walletType: 'implicit'
   }
 
   let client: DAppClient | undefined

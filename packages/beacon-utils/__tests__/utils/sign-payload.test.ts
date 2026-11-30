@@ -48,7 +48,9 @@ describe('assertSignPayloadConsistent', () => {
   describe('raw signing type', () => {
     it('accepts normal raw text or non-03 hex unchanged', () => {
       expect(assertSignPayloadConsistent('raw', 'Hello Tezos')).toBe('Hello Tezos')
-      expect(assertSignPayloadConsistent('raw', '05010000000474657374')).toBe('05010000000474657374')
+      expect(assertSignPayloadConsistent('raw', '05010000000474657374')).toBe(
+        '05010000000474657374'
+      )
       expect(assertSignPayloadConsistent('raw', '03')).toBe('03')
     })
 

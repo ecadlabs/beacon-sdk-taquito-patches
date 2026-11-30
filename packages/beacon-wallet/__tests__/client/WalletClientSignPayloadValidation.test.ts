@@ -62,7 +62,9 @@ describe('WalletClient sign_payload_request consistency validation', () => {
     })
     await (
       wallet as unknown as {
-        appMetadataManager: { addAppMetadata: (meta: { senderId: string; name: string }) => Promise<void> }
+        appMetadataManager: {
+          addAppMetadata: (meta: { senderId: string; name: string }) => Promise<void>
+        }
       }
     ).appMetadataManager.addAppMetadata({
       senderId: peerA.senderId,
