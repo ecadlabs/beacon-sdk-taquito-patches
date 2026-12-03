@@ -151,14 +151,16 @@ describe('MatrixHttpClient sync query requests', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('https://matrix.example/_matrix/client/r0/sync')
   })
 
-  it('forwards a server error body unchanged through the existing rejection policy', async () => {
+  it('rejects with the status, error code and unchanged server error body', async () => {
     const client = new MatrixHttpClient('https://matrix.example')
     const failure = { errcode: 'M_FORBIDDEN', error: 'Access denied' }
     fetchMock.mockResolvedValueOnce(Response.json(failure, { status: 403 }))
 
-    await expect(client.get<MatrixSyncResponse>('/sync', { since: 'last' })).rejects.toEqual(
-      failure
-    )
+    await expect(client.get<MatrixSyncResponse>('/sync', { since: 'last' })).rejects.toMatchObject({
+      status: 403,
+      errcode: 'M_FORBIDDEN',
+      body: failure
+    })
   })
 
   it('preserves the exact fetch rejection', async () => {
