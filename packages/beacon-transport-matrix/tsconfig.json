@@ -4,6 +4,7 @@
     "types": ["node", "chrome"],
     "outDir": "./dist/esm",
     "rootDir": "./src",
+    "noUncheckedIndexedAccess": true,
     "paths": {
       "@ecadlabs/beacon-transport-matrix": ["./src"]
     }

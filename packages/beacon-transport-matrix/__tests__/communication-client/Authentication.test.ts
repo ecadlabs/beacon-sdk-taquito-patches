@@ -23,6 +23,7 @@ describe('relay authentication contract', () => {
     const identity: string[][] = []
     const login = vi.fn(async (user: string, password: string, device: string) => {
       const [, signature, key] = password.split(':')
+      if (signature === undefined || key === undefined) throw new Error('Malformed login password')
       const bucket = Math.floor(Date.now() / 300000)
       const valid = [bucket - 1, bucket, bucket + 1].some((window) =>
         verify(

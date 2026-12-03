@@ -35,6 +35,7 @@ describe('Matrix preserved room state', () => {
         }
       }
     })
+    if (!room) throw new Error('Missing room fixture')
 
     await store.update({
       accessToken: 'do-not-persist',
@@ -57,7 +58,7 @@ describe('Matrix preserved room state', () => {
         }
       }
     })
-    expect(store.get('rooms')['!room:relay'].messages).toHaveLength(1)
+    expect(store.get('rooms')['!room:relay']?.messages).toHaveLength(1)
     expect(room.messages).toHaveLength(1)
   })
 

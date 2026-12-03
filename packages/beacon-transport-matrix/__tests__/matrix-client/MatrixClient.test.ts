@@ -479,8 +479,8 @@ describe('MatrixClient', () => {
         }
       })
 
-      expect(conflictingSendersRoom.invitations).toEqual([])
-      expect(nonInviteStateRoom.invitations).toEqual([])
+      expect(conflictingSendersRoom?.invitations).toEqual([])
+      expect(nonInviteStateRoom?.invitations).toEqual([])
     })
   })
 })

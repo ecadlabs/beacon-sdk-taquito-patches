@@ -51,8 +51,8 @@ export class StorageManager<
       if (!entities.some(predicate)) {
         entities[entities.length] = element
       } else if (overwrite) {
-        for (let i = 0; i < entities.length; i++) {
-          if (predicate(entities[i])) {
+        for (const [i, entity] of entities.entries()) {
+          if (predicate(entity)) {
             entities[i] = element
           }
         }

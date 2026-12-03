@@ -59,6 +59,7 @@ describe('Matrix text messages', () => {
           ? { join: { '!room:relay': roomSync } }
           : { leave: { '!room:relay': roomSync } }
       )
+      if (!room) throw new Error('Missing room fixture')
 
       expect(room.id).toBe('!room:relay')
       expect(room.status).toBe(kind === 'join' ? MatrixRoomStatus.JOINED : MatrixRoomStatus.LEFT)

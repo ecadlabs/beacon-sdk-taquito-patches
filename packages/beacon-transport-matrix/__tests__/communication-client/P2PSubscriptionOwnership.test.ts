@@ -61,6 +61,7 @@ describe('P2P subscription ownership', () => {
       const unsubscribeAll = vi.spyOn(MatrixClient.prototype, 'unsubscribeAll')
       await client.start()
       const matrix = allocatedClients[0]
+      if (!matrix) throw new Error('Missing Matrix client')
       try {
         if (state === 'registered') {
           const peer = await getKeypairFromSeed('p2p-subscription-peer')

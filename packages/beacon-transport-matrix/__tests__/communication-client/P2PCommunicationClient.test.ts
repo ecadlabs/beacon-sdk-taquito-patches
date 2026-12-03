@@ -625,8 +625,10 @@ describe('P2PCommunicationClient', () => {
       void rejected.catch(() => undefined)
       const callback = vi.fn(() => rejected)
       await client.listenForChannelOpening(callback)
+      const [subscription] = fakeMatrixClient.subscribe.mock.calls
+      if (!subscription) throw new Error('Missing message subscription')
       const listener: (event: MatrixClientEvent<MatrixClientEventType.MESSAGE>) => Promise<void> =
-        fakeMatrixClient.subscribe.mock.calls[0][1]
+        subscription[1]
 
       const event = messageEvent('ab'.repeat(24))
       const updatedEvent = {
@@ -653,8 +655,10 @@ describe('P2PCommunicationClient', () => {
       async (body) => {
         const callback = vi.fn()
         await client.listenForChannelOpening(callback)
+        const [subscription] = fakeMatrixClient.subscribe.mock.calls
+        if (!subscription) throw new Error('Missing message subscription')
         const listener: (event: MatrixClientEvent<MatrixClientEventType.MESSAGE>) => Promise<void> =
-          fakeMatrixClient.subscribe.mock.calls[0][1]
+          subscription[1]
 
         await expect(listener(messageEvent(body))).resolves.toBeUndefined()
         expect(callback).not.toHaveBeenCalled()
@@ -998,7 +1002,7 @@ describe('P2PCommunicationClient', () => {
       })
 
       expect(callback).toHaveBeenCalledWith(payload)
-      expect(dappPeers[0].relayServer).toBe(newTrustedRelay)
+      expect(dappPeers[0]?.relayServer).toBe(newTrustedRelay)
       expect(peerRooms[`@hex-hash:${newTrustedRelay}`]).toBe('!migrated-room')
     })
   })
@@ -1099,6 +1103,7 @@ describe('P2PCommunicationClient', () => {
           }
         }
       })
+      if (!conflictingRoom) throw new Error('Missing room fixture')
 
       mockStorage.get.mockResolvedValue([])
       vi.spyOn(client as any, 'getPublicKeyHash').mockResolvedValue('hex-hash')

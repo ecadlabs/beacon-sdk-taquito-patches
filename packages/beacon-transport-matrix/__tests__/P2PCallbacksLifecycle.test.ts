@@ -264,9 +264,9 @@ describe('P2P callbacks retired by stop', () => {
     const target = `@${await getHexHash(Buffer.from(keys.publicKey))}:relay.example`
     const invitation = inviteSync(target)
     const inviter = `@${await getHexHash(Buffer.from(peerKeys.publicKey))}:relay.example`
-    const events = invitation.rooms?.invite?.[room].invite_state.events
-    if (!events) throw new Error('Missing invite fixture')
-    events[0].sender = inviter
+    const [event] = invitation.rooms?.invite?.[room]?.invite_state.events ?? []
+    if (!event) throw new Error('Missing invite fixture')
+    event.sender = inviter
     const { client, storage } = await create(invitation)
     await storage.set(StorageKey.TRANSPORT_P2P_PEERS_DAPP, [
       {
@@ -299,9 +299,9 @@ describe('P2P callbacks retired by stop', () => {
       const peerKeys = await getKeypairFromSeed('known-inviter')
       const target = `@${await getHexHash(Buffer.from(keys.publicKey))}:relay.example`
       const invitation = inviteSync(target)
-      const events = invitation.rooms?.invite?.[room].invite_state.events
-      if (!events) throw new Error('Missing invite fixture')
-      events[0].sender = `@${await getHexHash(Buffer.from(peerKeys.publicKey))}:relay.example`
+      const [event] = invitation.rooms?.invite?.[room]?.invite_state.events ?? []
+      if (!event) throw new Error('Missing invite fixture')
+      event.sender = `@${await getHexHash(Buffer.from(peerKeys.publicKey))}:relay.example`
       const { client, storage } = await create(invitation)
       const peer = {
         id: 'known',

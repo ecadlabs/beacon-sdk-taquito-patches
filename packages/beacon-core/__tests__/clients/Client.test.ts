@@ -223,8 +223,9 @@ describe('Disconnect dialect', () => {
 
     await client.disconnectPeer(peer, transport)
 
-    const message = serialize.mock.calls[0][0] as Record<string, unknown>
-    expect(outgoing.mock.calls[0][0]).toBe(message)
+    const message = serialize.mock.calls[0]?.[0] as Record<string, unknown>
+    expect(message).toBeDefined()
+    expect(outgoing.mock.calls[0]?.[0]).toBe(message)
     expect(message).toMatchObject({ version: expected, type: BeaconMessageType.Disconnect })
     expect(message).not.toHaveProperty('message')
     expect(send).toHaveBeenCalledWith('payload', peer)

@@ -573,7 +573,8 @@ export class P2PCommunicationClient extends CommunicationClient {
     inviter: string,
     peers: { publicKey: string; relayServer: string }[]
   ): Promise<boolean> {
-    const [inviterHash, ...inviterRelayParts] = inviter.split(':')
+    // split() returns at least one part; the default only satisfies the type.
+    const [inviterHash = '', ...inviterRelayParts] = inviter.split(':')
     const inviterRelay = inviterRelayParts.join(':')
     if (!inviterHash.startsWith('@') || !inviterRelay) {
       return false
@@ -894,7 +895,8 @@ export class P2PCommunicationClient extends CommunicationClient {
         ({ target }) => target === ownId
       )
       const uniqueInviters = Array.from(new Set(targetInvitations.map(({ sender }) => sender)))
-      if (uniqueInviters.length !== 1) {
+      const [inviter] = uniqueInviters
+      if (inviter === undefined || uniqueInviters.length !== 1) {
         return
       }
       const isAuthorized = async (): Promise<boolean> => {
@@ -908,7 +910,7 @@ export class P2PCommunicationClient extends CommunicationClient {
         const dappPeers = await this.storage.get(StorageKey.TRANSPORT_P2P_PEERS_DAPP)
         const walletPeers = await this.storage.get(StorageKey.TRANSPORT_P2P_PEERS_WALLET)
 
-        return this.isAuthorizedPeerInviter(uniqueInviters[0], [
+        return this.isAuthorizedPeerInviter(inviter, [
           ...(Array.isArray(dappPeers) ? dappPeers : []),
           ...(Array.isArray(walletPeers) ? walletPeers : [])
         ])
@@ -1415,8 +1417,8 @@ export class P2PCommunicationClient extends CommunicationClient {
   public async updatePeerRoom(sender: string, roomId: string): Promise<void> {
     const session = this.captureSession()
     logger.log('updatePeerRoom', sender, roomId)
-    const split = sender.split(':')
-    if (split.length < 2 || !split[0].startsWith('@')) {
+    const [senderHash = '', ...relayParts] = sender.split(':')
+    if (relayParts.length === 0 || !senderHash.startsWith('@')) {
       return Promise.reject(new Error('Invalid sender'))
     }
 
@@ -1622,12 +1624,11 @@ export class P2PCommunicationClient extends CommunicationClient {
   public async updateRelayServer(sender: string): Promise<void> {
     const session = this.captureSession()
     logger.log('updateRelayServer', sender)
-    const split = sender.split(':')
-    if (split.length < 2 || !split[0].startsWith('@')) {
+    const [senderHash = '', ...relayParts] = sender.split(':')
+    if (relayParts.length === 0 || !senderHash.startsWith('@')) {
       return Promise.reject(new Error('Invalid sender'))
     }
-    const senderHash = split.shift()
-    const relayServer = split.join(':')
+    const relayServer = relayParts.join(':')
 
     return this.writeSessionState(session, async () => {
       const dappManager = new PeerManager(this.storage, StorageKey.TRANSPORT_P2P_PEERS_DAPP)
@@ -1729,12 +1730,12 @@ export class P2PCommunicationClient extends CommunicationClient {
     this.assertSession(session)
     const joinedRooms = await client.joinedRooms
     this.assertSession(session)
-    const relevantRooms = joinedRooms
+    const [relevantRoom] = joinedRooms
       .filter((room) => !this.ignoredRooms.includes(room.id))
       .filter((room) => room.members.includes(recipient))
 
     // An ignored room indicates that the stored sync state is no longer reusable.
-    if (relevantRooms.length === 0 || this.ignoredRooms.length > 0) {
+    if (relevantRoom === undefined || this.ignoredRooms.length > 0) {
       const roomId = await client.createTrustedPrivateRoom(recipient)
       this.assertSession(session)
       const room = await client.getRoomById(roomId)
@@ -1745,6 +1746,6 @@ export class P2PCommunicationClient extends CommunicationClient {
       return room
     }
 
-    return relevantRooms[0]
+    return relevantRoom
   }
 }

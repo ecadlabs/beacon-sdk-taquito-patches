@@ -3,7 +3,7 @@ import { MatrixRoom } from '../../src/matrix-client/models/MatrixRoom'
 import { MatrixClientEventEmitter } from '../../src/matrix-client/MatrixClientEventEmitter'
 import { MatrixClientEventType } from '../../src/matrix-client/models/MatrixClientEvent'
 
-const room = (count: number, offset = 0) =>
+const syncedRooms = (count: number, offset = 0) =>
   MatrixRoom.fromSync({
     join: {
       '!room:relay': {
@@ -23,7 +23,7 @@ const room = (count: number, offset = 0) =>
         }
       }
     }
-  } as any)[0]
+  } as any)
 
 const createStore = () =>
   new MatrixClientStore({ get: async () => ({}), set: async () => undefined } as any)
@@ -55,7 +55,7 @@ describe('Matrix state reliability', () => {
         }
       }
     } as any)
-    expect(rooms[0].members).toEqual(['@wallet:relay'])
+    expect(rooms[0]?.members).toEqual(['@wallet:relay'])
   })
 
   it('bounds retained messages while delivering the complete incoming batch', async () => {
@@ -67,12 +67,12 @@ describe('Matrix state reliability', () => {
       (oldState, newState, change) => emitter.onStateChanged(oldState, newState, change),
       'rooms'
     )
-    await store.update({ rooms: [room(150)] })
-    await store.update({ rooms: [room(150, 150)] })
+    await store.update({ rooms: syncedRooms(150) })
+    await store.update({ rooms: syncedRooms(150, 150) })
     expect(delivered).toHaveBeenCalledTimes(300)
     const retained = store.getRoom('!room:relay').messages
     expect(retained.length).toBeLessThanOrEqual(100)
-    expect(retained[retained.length - 1].content).toBe('message-299')
+    expect(retained[retained.length - 1]?.content).toBe('message-299')
     expect(store.getRoom('!room:relay').members).toEqual(['@wallet:relay'])
   })
 })

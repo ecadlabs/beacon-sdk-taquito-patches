@@ -131,10 +131,11 @@ export class MatrixRoom {
 
     const rejectedTargets: string[] = []
     const invitations = Array.from(memberEventsByTarget.entries()).flatMap(([target, events]) => {
-      if (events.length === 0) {
+      const [firstEvent] = events
+      if (firstEvent === undefined) {
         return []
       }
-      const firstSender = events[0].sender
+      const firstSender = firstEvent.sender
       const allValidInviteFromSameSender =
         typeof firstSender === 'string' &&
         firstSender.length > 0 &&
