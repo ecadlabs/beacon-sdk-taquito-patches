@@ -23,7 +23,7 @@ test('a delayed second-tab startup cannot restore an account after disconnect co
   const loginEntered = new Promise<void>((resolve) => {
     reportLogin = resolve
   })
-  await dapp2.route('**/_matrix/client/r0/login', async (route) => {
+  await dapp2.route('**/_matrix/client/v3/login', async (route) => {
     reportLogin()
     await loginGate
     await route.continue()

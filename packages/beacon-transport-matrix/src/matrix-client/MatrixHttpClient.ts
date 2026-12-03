@@ -13,7 +13,7 @@ export interface HttpOptions {
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
-const CLIENT_API_R0 = '/_matrix/client/r0'
+const CLIENT_API_V3 = '/_matrix/client/v3'
 
 /**
  * Handling the HTTP connection to the matrix synapse node
@@ -83,7 +83,7 @@ export class MatrixHttpClient {
       headers.Authorization = `Bearer ${config.accessToken}`
     }
 
-    const url = this.buildUrl(this.apiUrl(CLIENT_API_R0), endpoint, requestParams)
+    const url = this.buildUrl(this.apiUrl(CLIENT_API_V3), endpoint, requestParams)
     const clientAbortSignal = this.abortController.signal
     const requestAbortController = new AbortController()
     const signal = AbortSignal.any(

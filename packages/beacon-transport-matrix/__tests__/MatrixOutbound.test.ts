@@ -82,7 +82,7 @@ describe('Matrix outbound text body contract', () => {
       ).resolves.toEqual({ event_id: '$event' })
 
       expect(fetchMock).toHaveBeenCalledWith(
-        'https://matrix.example/_matrix/client/r0/rooms/!room%3Aid/send/m.room.message/txn',
+        'https://matrix.example/_matrix/client/v3/rooms/!room%3Aid/send/m.room.message/txn',
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token' },
@@ -106,7 +106,7 @@ describe('Matrix outbound text body contract', () => {
     )
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'https://matrix.example/_matrix/client/r0/rooms/!room%20%2F%3F%23/send/m.room.message/txn%20%2F%3F%23'
+      'https://matrix.example/_matrix/client/v3/rooms/!room%20%2F%3F%23/send/m.room.message/txn%20%2F%3F%23'
     )
     expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ msgtype: 'm.text', body }))
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({
@@ -132,7 +132,7 @@ describe('Matrix outbound text body contract', () => {
     expect(new Set(urls).size).toBe(3)
     expect(
       urls.every((url) =>
-        /^https:\/\/matrix\.example\/_matrix\/client\/r0\/rooms\/!room%3Aid\/send\/m\.room\.message\/m\d+\.\d+$/.test(
+        /^https:\/\/matrix\.example\/_matrix\/client\/v3\/rooms\/!room%3Aid\/send\/m\.room\.message\/m\d+\.\d+$/.test(
           url
         )
       )

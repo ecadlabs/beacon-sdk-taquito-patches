@@ -81,7 +81,7 @@ test('recovers from a stalled Matrix /sync after background and foreground wake 
       }
     })
 
-    await dapp.route('**/_matrix/client/r0/sync*', async (route) => {
+    await dapp.route('**/_matrix/client/v3/sync*', async (route) => {
       if (shouldStallSync) {
         shouldStallSync = false
         stalledSyncRequest = route.request()
@@ -118,7 +118,7 @@ test('recovers from a stalled Matrix /sync after background and foreground wake 
       })
     })
 
-    await wallet.route('**/_matrix/client/r0/rooms/*/send/**', async (route) => {
+    await wallet.route('**/_matrix/client/v3/rooms/*/send/**', async (route) => {
       if (holdAckSend) {
         holdAckSend = false
         await ackGate

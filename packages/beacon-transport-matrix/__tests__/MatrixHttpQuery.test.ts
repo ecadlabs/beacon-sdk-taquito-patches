@@ -34,7 +34,7 @@ describe('MatrixHttpClient sync query requests', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://matrix.example/_matrix/client/r0/sync?timeout=30000&since=a+b%26%2F%3F%3A%2B',
+      'https://matrix.example/_matrix/client/v3/sync?timeout=30000&since=a+b%26%2F%3F%3A%2B',
       {
         method: 'GET',
         headers: { Authorization: 'Bearer access-token' },
@@ -50,7 +50,7 @@ describe('MatrixHttpClient sync query requests', () => {
     await client.get<MatrixSyncResponse>('/sync', { timeout: 0, since: '' })
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'https://matrix.example/_matrix/client/r0/sync?timeout=0&since='
+      'https://matrix.example/_matrix/client/v3/sync?timeout=0&since='
     )
   })
 
@@ -68,7 +68,7 @@ describe('MatrixHttpClient sync query requests', () => {
     await client.get<MatrixSyncResponse>('/sync', params)
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'https://matrix.example/_matrix/client/r0/sync?timeout=5&since=last&full_state=false&optional_filter=null&custom_filter=%23tag%3F'
+      'https://matrix.example/_matrix/client/v3/sync?timeout=5&since=last&full_state=false&optional_filter=null&custom_filter=%23tag%3F'
     )
   })
 
@@ -83,7 +83,7 @@ describe('MatrixHttpClient sync query requests', () => {
     await client.get<MatrixSyncResponse>('/sync', params)
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'https://matrix.example/_matrix/client/r0/sync?timeout=1&__proto__=prototype+filter'
+      'https://matrix.example/_matrix/client/v3/sync?timeout=1&__proto__=prototype+filter'
     )
   })
 
@@ -92,7 +92,7 @@ describe('MatrixHttpClient sync query requests', () => {
 
     await client.get<MatrixSyncResponse>('/sync')
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://matrix.example/_matrix/client/r0/sync')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://matrix.example/_matrix/client/v3/sync')
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({})
   })
 
@@ -102,7 +102,7 @@ describe('MatrixHttpClient sync query requests', () => {
     await client.get<MatrixSyncResponse>('/sync', { timeout: undefined, since: 'previous' })
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'https://matrix.example/_matrix/client/r0/sync?since=previous'
+      'https://matrix.example/_matrix/client/v3/sync?since=previous'
     )
   })
 
@@ -123,7 +123,7 @@ describe('MatrixHttpClient sync query requests', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'https://matrix.example/_matrix/client/r0/sync?since=frozen-sync'
+      'https://matrix.example/_matrix/client/v3/sync?since=frozen-sync'
     )
     expect(params).toStrictEqual({ timeout: undefined, since: 'frozen-sync' })
   })
@@ -137,8 +137,8 @@ describe('MatrixHttpClient sync query requests', () => {
     await client.get<MatrixSyncResponse>('/sync', params)
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      'https://matrix.example/_matrix/client/r0/sync?since=first',
-      'https://matrix.example/_matrix/client/r0/sync?since=second'
+      'https://matrix.example/_matrix/client/v3/sync?since=first',
+      'https://matrix.example/_matrix/client/v3/sync?since=second'
     ])
     expect(params).toStrictEqual({ timeout: undefined, since: 'second' })
   })
@@ -148,7 +148,7 @@ describe('MatrixHttpClient sync query requests', () => {
 
     await client.get<MatrixSyncResponse>('/sync', { timeout: undefined, since: undefined })
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://matrix.example/_matrix/client/r0/sync')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://matrix.example/_matrix/client/v3/sync')
   })
 
   it('forwards a server error body unchanged through the existing rejection policy', async () => {
