@@ -48,8 +48,8 @@ function convertBlocks(
   const firstWidth = input.length % blockSize || blockSize
   for (let end = firstWidth; end <= input.length; end += blockSize) {
     let carry = readBlock(input.slice(Math.max(0, end - blockSize), end))
-    for (let i = 0; i < blocks.length; i++) {
-      const value = blocks[i] * inputRadix + carry
+    for (const [i, block] of blocks.entries()) {
+      const value = block * inputRadix + carry
       blocks[i] = value % outputRadix
       carry = value / outputRadix
     }
@@ -120,7 +120,7 @@ export function decodeBase58(wire: string): Buffer {
     if (end - start <= leafDigits) {
       let value = 0
       for (let index = start; index < end; index++) {
-        value = value * 58 + alphabet.indexOf(digits[index])
+        value = value * 58 + alphabet.indexOf(digits.charAt(index))
       }
 
       return BigInt(value)

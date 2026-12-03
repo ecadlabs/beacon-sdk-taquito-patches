@@ -96,12 +96,13 @@ export class IndexedDBStorage extends Storage {
   /**
    * Performs a transaction on the given object store.
    * @param mode Transaction mode.
-   * @param storeName The name of the object store.
+   * @param storeName The name of the object store. It is undefined when no store
+   *                  was configured, which rejects like an unknown store.
    * @param operation The operation to perform with the object store.
    */
   private async transaction<T>(
     mode: IDBTransactionMode,
-    storeName: string,
+    storeName: string | undefined,
     operation: (store: IDBObjectStore) => Promise<T>
   ): Promise<T> {
     await this.initPromise
@@ -113,7 +114,7 @@ export class IndexedDBStorage extends Storage {
         return
       }
 
-      if (!this.db?.objectStoreNames.contains(storeName)) {
+      if (storeName === undefined || !this.db?.objectStoreNames.contains(storeName)) {
         reject(`${storeName} not found. error: ${new Error().stack}`)
 
         return
@@ -132,7 +133,10 @@ export class IndexedDBStorage extends Storage {
    */
   public get<K extends StorageKey>(key: K, storeName?: string): Promise<StorageKeyReturnType[K]>
   public get(key: string, storeName?: string): Promise<unknown>
-  public get(key: StorageKey | string, storeName: string = this.storeNames[0]): Promise<unknown> {
+  public get(
+    key: StorageKey | string,
+    storeName: string | undefined = this.storeNames[0]
+  ): Promise<unknown> {
     const storedValue = this.transaction<unknown>(
       'readonly',
       storeName,
@@ -165,7 +169,7 @@ export class IndexedDBStorage extends Storage {
   public set(
     key: StorageKey | string,
     value: unknown,
-    storeName: string = this.storeNames[0]
+    storeName: string | undefined = this.storeNames[0]
   ): Promise<void> {
     if (value === undefined) {
       return this.delete(key, storeName)
@@ -188,7 +192,10 @@ export class IndexedDBStorage extends Storage {
    */
   public delete<K extends StorageKey>(key: K, storeName?: string): Promise<void>
   public delete(key: string, storeName?: string): Promise<void>
-  public delete(key: StorageKey | string, storeName: string = this.storeNames[0]): Promise<void> {
+  public delete(
+    key: StorageKey | string,
+    storeName: string | undefined = this.storeNames[0]
+  ): Promise<void> {
     return this.transaction(
       'readwrite',
       storeName,
@@ -266,7 +273,7 @@ export class IndexedDBStorage extends Storage {
     targetDBName: string,
     targetStoreName: string,
     skipKeys: string[] = [],
-    sourceStoreName: string = this.storeNames[0]
+    sourceStoreName: string | undefined = this.storeNames[0]
   ): Promise<void> {
     if (!this.isSupported) {
       logger.error('fillStore', 'IndexedDB not supported.')

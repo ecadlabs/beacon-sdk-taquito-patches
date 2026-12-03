@@ -4,6 +4,7 @@
     "types": ["node", "chrome"],
     "rootDir": "./src",
     "outDir": "./dist/esm",
+    "noUncheckedIndexedAccess": true,
     "paths": {
       "@ecadlabs/beacon-core": ["./src"]
     }

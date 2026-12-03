@@ -93,7 +93,7 @@ it('uses the current legacy or structured custom sink exactly once', () => {
   report(diagnostic)
   expect(structured).toHaveBeenCalledExactlyOnceWith(diagnostic)
   expect(structured.mock.contexts[0]).toBe(second)
-  expect(structured.mock.calls[0][0].args[0]).toBe(failure)
+  expect(structured.mock.calls[0]?.[0].args[0]).toBe(failure)
   expect(second.error).not.toHaveBeenCalled()
   expect(first.error).toHaveBeenCalledTimes(1)
   expect(console.error).not.toHaveBeenCalled()

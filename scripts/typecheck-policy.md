@@ -72,6 +72,19 @@ These targets use TypeScript 6.0.3 after the compiler/configuration migration
 in #249. No deprecation bypass is used. New package tests and authored
 TypeScript under docs/ must have an explicit target owner.
 
+The root `tsconfig.json` sets `allowUnreachableCode` and `allowUnusedLabels` to
+`false`, so every project reports unreachable statements and unused labels as
+errors. `scripts/__tests__/compiler-strictness.test.js` checks that each project
+inherits both settings and that the compiler rejects an example of each.
+
+`noUncheckedIndexedAccess` is enabled one package at a time while the existing
+indexed reads are fixed (#210). A migrated package sets it in its
+`tsconfig.json`, which its CommonJS and test projects extend. The same script
+test lists the migrated packages, checks that each of their projects enables
+the option and that the package rejects an unchecked array read and an
+unchecked record lookup. The option moves to the root `tsconfig.json` once
+every package is listed.
+
 The UI test project includes Vite's client asset declarations. Vite is also an
 explicit root development dependency at the UI-compatible version so the React
 plugin and the UI dev configuration share one type owner. The dev configuration
