@@ -290,6 +290,41 @@ describe('WalletConnect session ownership', () => {
     }
   )
 
+  it('names the missing account when a session update leaves no Tezos account', async () => {
+    const diagnostic = vi.fn()
+    setLogger({
+      diagnostic,
+      debug: vi.fn(),
+      log: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      time: vi.fn(),
+      timeLog: vi.fn()
+    })
+    try {
+      const current = client.currentSession()
+      const update = mockHandlers.get('session_update')
+      if (!current || !update) throw new Error('Missing active session or update registration')
+      // Sign-client stores the wallet's namespaces before it emits session_update.
+      current.namespaces.tezos.accounts = []
+      delete current.sessionProperties
+      update({ topic: current.topic, params: { namespaces: current.namespaces } })
+      await flush()
+
+      expect(diagnostic).toHaveBeenCalledExactlyOnceWith({
+        level: 'warn',
+        service: 'WalletConnectCommunicationClient',
+        method: 'session_update active account',
+        args: ['Tezos account not found in namespaces or sessionProperties']
+      })
+      expect(mockRequests).toHaveLength(0)
+      expect(responses).toEqual([])
+      expect(client.currentSession()).toBe(current)
+    } finally {
+      setLogger(new InternalLogger())
+    }
+  })
+
   it('keeps prior requests aborted when a declined approval restores the previous session', async () => {
     await sign('prior')
     const retained = client.currentSession()

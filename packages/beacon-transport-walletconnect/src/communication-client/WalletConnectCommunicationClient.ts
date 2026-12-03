@@ -951,8 +951,11 @@ export class WalletConnectCommunicationClient extends CommunicationClient {
         session.sessionProperties
       )
     } else {
-      const accounts = this.getTezosNamespace(session.namespaces).accounts
-      const addressOrPbk = accounts[0].split(':', 3)[2]
+      const [firstAccount] = this.getTezosNamespace(session.namespaces).accounts
+      if (!firstAccount) {
+        throw new InvalidSession('Tezos account not found in namespaces or sessionProperties')
+      }
+      const addressOrPbk = firstAccount.split(':', 3)[2]
 
       if (isPublicKeySC(addressOrPbk)) {
         publicKey = addressOrPbk
