@@ -232,7 +232,11 @@ describe('Matrix outbound text body contract', () => {
         { msgtype: MatrixMessageType.TEXT, body: 'message' },
         'txn'
       )
-    ).rejects.toEqual({ errcode: 'M_FORBIDDEN', error: 'not allowed' })
+    ).rejects.toMatchObject({
+      status: 403,
+      errcode: 'M_FORBIDDEN',
+      body: { errcode: 'M_FORBIDDEN', error: 'not allowed' }
+    })
   })
 
   it('forwards the complete successful response without reconstructing it', async () => {
