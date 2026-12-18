@@ -17,28 +17,6 @@
 >
 > A future move to `@tezos-x/*` packages remains possible, but it is not the
 > default assumption for this repository today.
->
-> ### Current branch and package strategy
->
-> | Item                 | Role                                                                              |
-> | -------------------- | --------------------------------------------------------------------------------- |
-> | `taquito-patches`    | Main ECAD maintenance branch for the package line.                                |
-> | `fix/*`              | Short-lived ECAD fix branches when a focused patch is easier to stage separately. |
-> | `@ecadlabs/beacon-*` | Public package names published from this repo.                                    |
-> | `trilitech` remote   | External maintenance line we evaluate for import candidates.                      |
-> | `upstream` remote    | Historical AirGap lineage reference.                                              |
->
-> ### Release and review posture
->
-> - Pull requests are the expected integration path for `taquito-patches`
-> - CI runs on both `push` and `pull_request`
-> - npm publication is handled from this repository through GitHub Actions using
->   npm Trusted Publishers, not long-lived npm automation tokens
-> - We do not keep a root `CHANGELOG.md` that only redirects to external notes
-> - Workspace versioning is synchronized from the root manifest into every
->   published package before release
-> - Prerelease versions publish under the prerelease identifier as the npm
->   dist-tag, for example `4.8.1-ecad.4` publishes under `ecad`
 
 ### Published packages
 
@@ -65,22 +43,6 @@ Lower-level packages also published from this repo:
 Taquito currently depends on `@ecadlabs/beacon-*` packages directly. This keeps
 the supported Beacon integration under ECAD control while leaving room to
 reassess package sourcing in the future.
-
-### Publishing a new version
-
-1. Apply or merge the desired fix on `taquito-patches`
-2. Set the release version, for example:
-   `npm version 4.8.1-ecad.N --no-git-tag-version && npm run version:sync`
-3. If README inputs changed, run `npm run readmes:sync`. Edit the [dApp integration guide](scripts/readme-sections/beacon-dapp.md) at its source. Version-only releases do not need README regeneration.
-4. Refresh the lockfile: `npm install --package-lock-only --ignore-scripts`
-5. Tag and push: `git tag v4.8.1-ecad.N && git push origin taquito-patches --tags`
-6. GitHub Actions publishes the `@ecadlabs/beacon-*` packages to the public npm registry through npm Trusted Publishers
-
-### Reassessing package sourcing
-
-If the external maintenance line becomes stable and appropriate for our needs,
-ECAD may choose to consume or adopt a different package line in the future.
-That decision should be made explicitly and separately from routine patch work.
 
 ---
 
@@ -297,29 +259,10 @@ For iOS wallets, the wallet needs to define a custom URL scheme to support same-
 
 DApps that present their own request notifications can [disable built-in toasts](docs/ui-options.md) while keeping pairing and modal alerts.
 
-## Development
-
-```sh
-npm ci
-npm run check:versions
-npm run build
-npm run test
-npm run e2e
-```
-
-Once the SDK is built, you can open [`examples/dapp.html`](./examples/dapp.html) or
-[`examples/wallet.html`](./examples/wallet.html) in your
-browser and try the basic functionality. To support browser extensions, the
-examples should be served over HTTP rather than opened directly from disk.
-For [`examples/wallet-wc.html`](./examples/wallet-wc.html) and the Playwright WalletConnect E2E suite, set `BEACON_WC_PROJECT_ID` in your environment (or pass `?projectId=<id>` in the page URL) so `scripts/static-server.js` provides your Reown project ID via `/env.js`.
-
 ## Node.js support
 
-CI builds and tests the SDK on Node.js 22, 24 and 26 LTS. Dependency installs
-use npm 11.12.1.
-Use Node.js 24 for local development and release tooling. The minimum
-workspace version remains Node.js 22.12.0. Maintenance LTS releases remain
-supported; end-of-life and Current releases are outside the tested matrix.
+CI builds and tests the SDK on Node.js 22, 24 and 26 LTS. Maintenance LTS releases
+remain supported; end-of-life and Current releases are outside the tested matrix.
 
 See [Node.js support](docs/node-support.md) for installed package checks and
 how Node loads imports.

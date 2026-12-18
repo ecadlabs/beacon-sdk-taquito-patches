@@ -117,6 +117,45 @@ test('invalid late package metadata fails before changing or creating any README
   assert.deepEqual(readReadmes(root, packages), before)
 })
 
+test('check mode reports drifted and missing READMEs without writing', (t) => {
+  const { root, packages, generator } = createFixture(t)
+  execFileSync(process.execPath, [generator], { cwd: root })
+  const check = () =>
+    spawnSync(process.execPath, [generator, '--check'], { cwd: root, encoding: 'utf8' })
+
+  const clean = check()
+  assert.equal(clean.status, 0, clean.stderr)
+
+  fs.appendFileSync(path.join(root, 'packages/beacon-dapp/README.md'), 'Edited by hand.\n')
+  fs.unlinkSync(path.join(root, 'packages/beacon-core/README.md'))
+  const before = readReadmes(root, packages)
+  const drift = check()
+
+  assert.equal(drift.status, 1)
+  assert.match(drift.stderr, /packages\/beacon-dapp\/README\.md/)
+  assert.match(drift.stderr, /packages\/beacon-core\/README\.md/)
+  assert.doesNotMatch(drift.stderr, /packages\/beacon-wallet\/README\.md/)
+  assert.deepEqual(readReadmes(root, packages), before)
+})
+
+test('unknown arguments fail before writing any README', (t) => {
+  const { root, packages, generator } = createFixture(t)
+  const result = spawnSync(process.execPath, [generator, '--chek'], { cwd: root, encoding: 'utf8' })
+  assert.equal(result.status, 2)
+  assert.deepEqual(
+    readReadmes(root, packages),
+    packages.map(() => null)
+  )
+})
+
+test('committed package READMEs match their generator inputs', () => {
+  const result = spawnSync(process.execPath, [generatorSource, '--check'], {
+    cwd: path.resolve(__dirname, '../..'),
+    encoding: 'utf8'
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
+
 for (const [label, metadata, field] of [
   ['missing name', { description: 'Description.' }, 'name'],
   ['object description', { name: '@fixture/beacon-wallet', description: {} }, 'description'],

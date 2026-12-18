@@ -1,5 +1,12 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+
+const args = process.argv.slice(2)
+if (args.some((arg) => arg !== '--check')) {
+  console.error('Usage: sync-package-readmes.mjs [--check]')
+  process.exit(2)
+}
+const checkOnly = args.includes('--check')
 
 const repoRoot = process.cwd()
 const packagesRoot = path.join(repoRoot, 'packages')
@@ -119,6 +126,21 @@ const readmes = packageDirs.map((dirName) => {
       }) + (documentation === undefined ? '' : `\n${documentation}`)
   }
 })
+
+if (checkOnly) {
+  const drifted = readmes.filter(
+    (readme) => !existsSync(readme.path) || readFileSync(readme.path, 'utf8') !== readme.content
+  )
+  if (drifted.length > 0) {
+    console.error('Package READMEs differ from their generator inputs. Run npm run readmes:sync:')
+    for (const readme of drifted) {
+      console.error(`- ${path.relative(repoRoot, readme.path).split(path.sep).join('/')}`)
+    }
+    process.exit(1)
+  }
+  console.log(`Package READMEs for ${packageDirs.length} packages match their inputs.`)
+  process.exit(0)
+}
 
 for (const readme of readmes) {
   writeFileSync(readme.path, readme.content, 'utf8')
