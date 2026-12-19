@@ -154,6 +154,7 @@ describe('P2P callbacks retired by stop', () => {
       device_id: 'device',
       access_token: 'token'
     })
+    vi.spyOn(MatrixEventService.prototype, 'createFilter').mockResolvedValue('test-filter')
   })
   afterEach(() => {
     const externalRequests = vi.mocked(globalThis.fetch).mock.calls

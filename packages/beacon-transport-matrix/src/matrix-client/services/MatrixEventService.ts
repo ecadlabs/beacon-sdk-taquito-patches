@@ -3,6 +3,7 @@ import { MatrixHttpClient } from '../MatrixHttpClient'
 
 import { MatrixEventSendRequest, MatrixEventSendResponse } from '../models/api/MatrixEventSend'
 import { MatrixSyncResponse } from '../models/api/MatrixSync'
+import { MatrixFilterCreateResponse, MatrixSyncFilter } from '../models/api/MatrixFilter'
 
 const logger = new Logger('MatrixEventService')
 
@@ -25,6 +26,7 @@ export const SYNC_TIMEOUT_GRACE_MS = 10_000
 export interface MatrixSyncOptions {
   syncToken?: string
   pollingTimeout?: number
+  filter?: string
   signal?: AbortSignal
 }
 
@@ -50,7 +52,8 @@ export class MatrixEventService {
         '/sync',
         {
           timeout: pollingTimeout,
-          since: options?.syncToken
+          since: options?.syncToken,
+          filter: options?.filter
         },
         {
           accessToken,
@@ -60,6 +63,27 @@ export class MatrixEventService {
         }
       )
     )
+  }
+
+  /**
+   * Store a sync filter on the server and return its ID
+   *
+   * @param accessToken
+   * @param userId
+   * @param filter
+   */
+  public async createFilter(
+    accessToken: string,
+    userId: string,
+    filter: MatrixSyncFilter
+  ): Promise<string> {
+    const response = await this.httpClient.post<MatrixFilterCreateResponse>(
+      `/user/${encodeURIComponent(userId)}/filter`,
+      filter,
+      { accessToken }
+    )
+
+    return response.filter_id
   }
 
   /**

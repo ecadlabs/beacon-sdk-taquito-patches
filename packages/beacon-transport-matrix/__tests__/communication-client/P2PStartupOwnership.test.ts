@@ -44,6 +44,7 @@ describe('P2P startup ownership', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     localStorage.clear()
+    vi.spyOn(MatrixEventService.prototype, 'createFilter').mockResolvedValue('test-filter')
   })
 
   afterEach(async () => {

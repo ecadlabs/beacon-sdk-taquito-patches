@@ -9,6 +9,7 @@ import { MatrixRoomService } from './services/MatrixRoomService'
 import { MatrixUserService } from './services/MatrixUserService'
 import { MatrixEventService } from './services/MatrixEventService'
 import { MatrixSyncResponse } from './models/api/MatrixSync'
+import { createSyncFilter } from './MatrixSyncFilter'
 import { MatrixClientEventEmitter } from './MatrixClientEventEmitter'
 import { MatrixClientEventType, MatrixClientEvent } from './models/MatrixClientEvent'
 
@@ -163,6 +164,9 @@ export class MatrixClient {
     }, 'rooms')
   }
 
+  private syncFilter: { userId: string; id: string } | undefined
+  private syncFilterUpload: Promise<void> | undefined
+
   /**
    * Create a matrix client based on the options provided
    *
@@ -265,7 +269,10 @@ export class MatrixClient {
         if (!isCurrent()) {
           return
         }
-        await this.store.update({ accessToken: response.access_token })
+        await this.store.update({ accessToken: response.access_token, userId: response.user_id })
+        if (isCurrent()) {
+          this.prepareSyncFilter(response.user_id, isCurrent)
+        }
       }
 
       const initialize = async (): Promise<void> => {
@@ -345,6 +352,36 @@ export class MatrixClient {
   }
 
   /**
+   * Upload the Beacon sync filter for this user in the background. Syncs started before the
+   * upload completes, or after it fails, run unfiltered.
+   */
+  private prepareSyncFilter(userId: string | undefined, isCurrent: () => boolean): void {
+    if (!userId || this.syncFilter?.userId === userId || this.syncFilterUpload) {
+      return
+    }
+    const upload = this.requiresAuthorization('filter', (accessToken) =>
+      this.eventService.createFilter(accessToken, userId, createSyncFilter(userId))
+    )
+      .then((id) => {
+        if (isCurrent() && typeof id === 'string' && id.length > 0) {
+          this.syncFilter = { userId, id }
+        }
+      })
+      .catch((error: unknown) => {
+        if (isCurrent()) {
+          logger.warn('prepareSyncFilter', 'syncing without a filter', error)
+        }
+      })
+      .finally(() => {
+        // An upload from a stopped session must not clear the marker of the current one.
+        if (this.syncFilterUpload === upload) {
+          this.syncFilterUpload = undefined
+        }
+      })
+    this.syncFilterUpload = upload
+  }
+
+  /**
    * Stop all running requests
    */
   public async stop(): Promise<void> {
@@ -353,6 +390,9 @@ export class MatrixClient {
     this.cleanupWakeListeners?.()
     this.cancelStartup?.()
     ++this.session
+    // The next start uploads its own filter, even if this session's upload has not settled.
+    this.syncFilter = undefined
+    this.syncFilterUpload = undefined
     this.clearPollingRetry()
     this.abortActiveSync()
     this._isReady.reject(new DOMException('Matrix client stopped', 'AbortError'))
@@ -781,15 +821,27 @@ export class MatrixClient {
         abortedByWake: false
       }
       this.activeSync = syncAttempt
+      const filter = this.syncFilter
+      const filterId = filter?.userId === this.store.get('userId') ? filter?.id : undefined
       try {
         return await this.eventService.sync(accessToken, {
           pollingTimeout: this.store.get('pollingTimeout'),
           syncToken: this.store.get('syncToken'),
+          filter: filterId,
           signal: syncAttempt.controller.signal
         })
       } catch (error) {
         if (syncAttempt.abortedByWake) {
           throw WAKE_REFRESH_SENTINEL
+        }
+        const errcode = getMatrixErrorCode(error)
+        if (
+          filterId !== undefined &&
+          this.syncFilter === filter &&
+          (errcode === 'M_NOT_FOUND' || errcode === 'M_INVALID_PARAM')
+        ) {
+          // The server no longer knows the filter: sync unfiltered rather than fail every poll.
+          this.syncFilter = undefined
         }
         throw error
       } finally {

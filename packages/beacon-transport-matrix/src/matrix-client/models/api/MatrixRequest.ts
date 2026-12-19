@@ -4,6 +4,7 @@ import { MatrixRoomInviteRequest, MatrixRoomInviteResponse } from './MatrixRoomI
 import { MatrixRoomJoinRequest, MatrixRoomJoinResponse } from './MatrixRoomJoin'
 import { MatrixEventSendRequest, MatrixEventSendResponse } from './MatrixEventSend'
 import { MatrixSyncResponse, MatrixSyncRequestParams } from './MatrixSync'
+import { MatrixFilterCreateResponse, MatrixSyncFilter } from './MatrixFilter'
 
 export type MatrixRequest<T> = T extends MatrixLoginResponse
   ? MatrixLoginRequest
@@ -15,6 +16,8 @@ export type MatrixRequest<T> = T extends MatrixLoginResponse
         ? MatrixRoomJoinRequest
         : T extends MatrixEventSendResponse
           ? MatrixEventSendRequest
-          : never
+          : T extends MatrixFilterCreateResponse
+            ? MatrixSyncFilter
+            : never
 
 export type MatrixRequestParams<T> = T extends MatrixSyncResponse ? MatrixSyncRequestParams : never

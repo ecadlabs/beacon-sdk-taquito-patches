@@ -39,6 +39,7 @@ export interface MatrixSyncRooms {
 export interface MatrixSyncRequestParams {
   timeout?: number
   since?: string
+  filter?: string
 }
 
 export interface MatrixSyncResponse {

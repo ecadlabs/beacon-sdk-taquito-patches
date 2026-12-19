@@ -71,6 +71,8 @@ describe('Matrix /sync client-side fetch timeout and wake/visibility recovery (I
   beforeEach(() => {
     vi.useFakeTimers()
     localStorage.clear()
+    // These tests count /sync requests; the filter upload is covered in MatrixSyncFilter.test.ts.
+    vi.spyOn(MatrixEventService.prototype, 'createFilter').mockResolvedValue('test-filter')
     setDocumentVisibilityState('visible')
   })
 
