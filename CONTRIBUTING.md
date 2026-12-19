@@ -60,8 +60,9 @@ tests, scripts, examples, configuration and the authored Markdown guides in
 `docs/`. Root `.gitignore` and `.prettierignore` exclude generated SDK files and
 generator-managed package READMEs, package locks, build output,
 coverage, browser reports and minified bundles. The SDK generator is
-`npm run prebuild`. `scripts/sync-package-readmes.mjs` owns the package README
-scaffolds. Keep formatting changes to generated portions in their generator.
+`npm run prebuild:packages`, which `npm run build:packages` runs first.
+`scripts/sync-package-readmes.mjs` owns the package README scaffolds. Keep
+formatting changes to generated portions in their generator.
 
 CI checks formatting once, in the Node 24 build job before package compilation.
 Keep formatting-only normalization separate from behavior changes.

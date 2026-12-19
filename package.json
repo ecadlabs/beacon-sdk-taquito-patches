@@ -27,7 +27,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "prebuild": "node scripts/generate-wallet-list.mjs",
+    "prebuild:packages": "node scripts/generate-wallet-list.mjs",
     "build": "npm run check:versions && npm run build:packages && npm run webpack:all && npm run check:sourcemaps",
     "build:packages": "node scripts/run-workspaces.mjs tsc --topological",
     "webpack:all": "node scripts/webpack-all.mjs",

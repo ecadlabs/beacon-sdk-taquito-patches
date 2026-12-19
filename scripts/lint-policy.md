@@ -1,7 +1,7 @@
 # Lint policy
 
-After `npm ci --include=optional`, run `npm run prebuild` and
-`npm run build:packages` before type-aware lint.
+After `npm ci --include=optional`, run `npm run build:packages` before
+type-aware lint.
 
 `npm run lint:new` runs ESLint across every `.ts` and `.tsx` source file under
 `packages/*/src`. Every per-file, per-rule count must stay at or below
