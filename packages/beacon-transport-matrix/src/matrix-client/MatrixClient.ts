@@ -31,6 +31,10 @@ const RETRY_INTERVAL = 5000
 const MAX_RENEWAL_BACKOFF_MS = 300_000
 // Upper bound for a wait the server asks for. Synapse asks for about 321 s after repeated logins.
 const MAX_RETRY_AFTER_MS = 3_600_000
+// How long the relay may hold an idle /sync. Some NATs forget a TCP connection after 60 idle
+// seconds and drop the reply to a longer poll without a reset, so the client would only notice
+// at its own timeout, which adds a 10 second grace.
+const LONG_POLL_TIMEOUT_MS = 55_000
 const MIN_WAKE_SYNC_AGE_MS = 1000
 
 const getMatrixErrorCode = (error: unknown): string | undefined => {
@@ -108,9 +112,11 @@ const renewalFailure = (cause: unknown): RenewalFailedMarker => ({
 
 interface ActiveSyncAttempt {
   controller: AbortController
+  accessToken: string
   startedAt: number
   canAbortOnWake: boolean
   abortedByWake: boolean
+  abortedForRenewal: boolean
 }
 
 const WAKE_REFRESH_SENTINEL = Symbol('MatrixWakeRefresh')
@@ -287,7 +293,7 @@ export class MatrixClient {
             await this.store.update({
               isRunning: true,
               syncToken: pollingResponse.next_batch,
-              pollingTimeout: 30000,
+              pollingTimeout: LONG_POLL_TIMEOUT_MS,
               pollingRetries: 0,
               rooms: MatrixRoom.fromSync(pollingResponse.rooms)
             })
@@ -547,6 +553,28 @@ export class MatrixClient {
     }
   }
 
+  /**
+   * Called when a request other than /sync finds `refusedToken` refused. Renewal runs in the sync
+   * loop, which may be waiting on a /sync the relay holds for up to `LONG_POLL_TIMEOUT_MS`. End that
+   * /sync, or a retry wait that a wake event could also end, so the loop renews now. A renewal
+   * backoff or a wait the server asked for is left to run out.
+   */
+  private renewRefusedToken(refusedToken: string): void {
+    if (!this.isActive || this.store.get('accessToken') !== refusedToken) {
+      return
+    }
+    if (this.pollingRetry?.wakeable) {
+      this.clearPollingRetry()
+    }
+    const active = this.activeSync
+    if (active && active.accessToken === refusedToken && !active.controller.signal.aborted) {
+      active.abortedForRenewal = true
+      active.controller.abort(
+        new DOMException('Matrix sync ended to renew the token', 'AbortError')
+      )
+    }
+  }
+
   private registerWakeListeners(): void {
     this.cleanupWakeListeners?.()
     const onWake = (): void => {
@@ -776,9 +804,11 @@ export class MatrixClient {
     return this.requiresAuthorization('sync', async (accessToken) => {
       const syncAttempt: ActiveSyncAttempt = {
         controller: new AbortController(),
+        accessToken,
         startedAt: Date.now(),
         canAbortOnWake,
-        abortedByWake: false
+        abortedByWake: false,
+        abortedForRenewal: false
       }
       this.activeSync = syncAttempt
       try {
@@ -790,6 +820,12 @@ export class MatrixClient {
       } catch (error) {
         if (syncAttempt.abortedByWake) {
           throw WAKE_REFRESH_SENTINEL
+        }
+        if (syncAttempt.abortedForRenewal) {
+          // Take the same renewal path as a /sync the server refused.
+          throw Object.assign(new Error('Access token refused on another request'), {
+            errcode: 'M_UNKNOWN_TOKEN'
+          })
         }
         throw error
       } finally {
@@ -820,7 +856,14 @@ export class MatrixClient {
       return Promise.reject(`${name} requires authorization but no access token has been provided.`)
     }
 
-    return action(storedToken)
+    try {
+      return await action(storedToken)
+    } catch (error) {
+      if (name !== 'sync' && getMatrixErrorCode(error) === 'M_UNKNOWN_TOKEN') {
+        this.renewRefusedToken(storedToken)
+      }
+      throw error
+    }
   }
 
   /**
