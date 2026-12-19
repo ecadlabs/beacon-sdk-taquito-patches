@@ -15,6 +15,19 @@ export {
 
 export { closeToast, openToast } from './ui/toast'
 
+export {
+  BEACON_UI_ACTION_TYPES,
+  dispatchBeaconUiAction,
+  getBeaconUiState,
+  subscribeBeaconUiState
+} from './actions/registry'
+export type {
+  BeaconUiAction,
+  BeaconUiActionEntry,
+  BeaconUiActionType,
+  BeaconUiState
+} from './actions/registry'
+
 export { getColorMode, setColorMode, subscribeColorMode } from './utils/colorMode'
 
 export {

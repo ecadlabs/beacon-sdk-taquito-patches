@@ -5,6 +5,7 @@ import { getBeaconDirection, resolveBeaconLang, subscribeBeaconI18n } from '@eca
 import { getColorMode, subscribeColorMode } from '../../utils/colorMode'
 import { Subject, Subscription } from '../../utils/subject'
 import { runUICallback } from '../../utils/callback'
+import { publishBeaconUiState } from '../../actions/registry'
 import { ensureDialogFocus, getActiveElementDeep } from '../../utils/focus'
 import { AlertConfig, ConfigurableAlertProps } from '../common'
 import { PairingAlert } from './components/pairing-alert'
@@ -61,6 +62,7 @@ const syncAlertHostAttributes = (el?: HTMLElement): void => {
 
 const closeAlert = () => {
   show$.next(false)
+  publishBeaconUiState({ alert: { open: false } })
 }
 
 const AlertRoot = (props: AlertConfig) => {
@@ -218,6 +220,14 @@ const openAlert = (config: AlertConfig) => {
   syncAlertHostAttributes()
   config$.next(config)
   show$.next(true)
+  publishBeaconUiState({
+    alert: {
+      open: true,
+      kind: config.pairingPayload ? 'pairing' : 'info',
+      title: config.title,
+      body: config.pairingPayload ? undefined : config.body
+    }
+  })
   if (!initDone) {
     createAlert(config)
   }

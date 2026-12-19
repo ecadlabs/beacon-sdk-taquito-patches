@@ -2,6 +2,7 @@ import React from 'react'
 import { getBeaconMessages, resolveBeaconLang } from '@ecadlabs/beacon-types'
 import { WalletsProps } from '../../ui/common'
 import { Wallet } from '../wallet'
+import { useBeaconUiAction } from '../../actions/useBeaconUiAction'
 
 interface IntlWithListFormat {
   ListFormat?: new (
@@ -33,6 +34,10 @@ const formatWalletDescriptions = (descriptions: string[]): string => {
 
 const Wallets: React.FC<WalletsProps> = (props: WalletsProps) => {
   const { ui } = getBeaconMessages()
+  const otherLabel = props.isMobile ? ui.pairWalletOnAnotherDevice : ui.showQrCode
+  const other = useBeaconUiAction('button', { type: 'pairing/showQrChoice' }, props.onClickOther, {
+    label: otherLabel
+  })
 
   return (
     <div className="wallets-list-main-wrapper">
@@ -40,6 +45,7 @@ const Wallets: React.FC<WalletsProps> = (props: WalletsProps) => {
         {props.wallets.map((wallet) => (
           <Wallet
             key={wallet.id}
+            id={wallet.id}
             disabled={props.disabled}
             name={wallet.name}
             description={formatWalletDescriptions(wallet.descriptions)}
@@ -49,8 +55,8 @@ const Wallets: React.FC<WalletsProps> = (props: WalletsProps) => {
           />
         ))}
       </div>
-      <button type="button" className="wallets-button" onClick={props.onClickOther}>
-        {props.isMobile ? ui.pairWalletOnAnotherDevice : ui.showQrCode}
+      <button type="button" className="wallets-button" {...other}>
+        {otherLabel}
       </button>
     </div>
   )

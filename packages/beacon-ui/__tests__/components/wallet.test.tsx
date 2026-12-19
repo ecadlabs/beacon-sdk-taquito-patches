@@ -5,6 +5,7 @@ import { WalletProps } from '../../src/ui/common'
 describe('Wallet Component', () => {
   const onClick = vi.fn()
   const defaultProps: WalletProps = {
+    id: 'test-wallet',
     name: 'Test Wallet',
     image: 'test-wallet.png',
     onClick

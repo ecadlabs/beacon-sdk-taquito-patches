@@ -1,32 +1,28 @@
 import React from 'react'
+import { useBeaconUiAction } from '../../actions/useBeaconUiAction'
+import type { BeaconUiAction } from '../../actions/registry'
 import './button-icon.css'
 
 interface ButtonIconProps {
-  onClick?: () => void
+  action: BeaconUiAction
+  onAction: () => unknown
   children: React.ReactNode
   className?: string
   ariaLabel?: string
 }
 
 export const ButtonIcon: React.FC<ButtonIconProps> = ({
-  onClick,
+  action,
+  onAction,
   children,
   className = '',
   ariaLabel
-}) => (
-  <div
-    className={`button-icon ${className}`}
-    role="button"
-    tabIndex={0}
-    aria-label={ariaLabel}
-    onClick={onClick}
-    onKeyDown={(e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        onClick?.()
-      }
-    }}
-  >
-    {children}
-  </div>
-)
+}) => {
+  const bind = useBeaconUiAction('custom', action, onAction, { label: ariaLabel })
+
+  return (
+    <div className={`button-icon ${className}`} aria-label={ariaLabel} {...bind}>
+      {children}
+    </div>
+  )
+}

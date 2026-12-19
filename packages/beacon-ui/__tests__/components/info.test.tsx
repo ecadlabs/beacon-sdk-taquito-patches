@@ -63,8 +63,18 @@ describe('Info Component', () => {
     const props: InfoProps = {
       ...defaultProps,
       buttons: [
-        { label: 'Primary', type: 'primary', onClick: primaryClick },
-        { label: 'Secondary', type: 'secondary', onClick: secondaryClick }
+        {
+          label: 'Primary',
+          type: 'primary',
+          action: { type: 'pairing/openDesktop' },
+          onClick: primaryClick
+        },
+        {
+          label: 'Secondary',
+          type: 'secondary',
+          action: { type: 'pairing/downloadDesktop' },
+          onClick: secondaryClick
+        }
       ]
     }
     render(<Info {...props} />)

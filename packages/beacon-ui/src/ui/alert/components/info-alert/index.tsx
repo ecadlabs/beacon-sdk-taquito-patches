@@ -56,6 +56,7 @@ const InfoAlert = ({
           {
             label: ui.close,
             type: 'primary',
+            action: { type: 'alert/close' },
             onClick: onClose
           }
         ]}

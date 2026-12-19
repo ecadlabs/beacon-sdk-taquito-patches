@@ -7,6 +7,7 @@ import {
   WalletConnectPairingResult
 } from '@ecadlabs/beacon-types'
 import { MergedWallet } from '../utils/wallets'
+import type { BeaconUiAction } from '../actions/registry'
 
 export type WalletConnectSyncCode = WalletConnectPairingResult | string
 
@@ -104,7 +105,9 @@ export interface InfoProps {
   buttons?: {
     label: string
     type: 'primary' | 'secondary'
-    onClick: () => void
+    /** What the button does, as an action anyone can dispatch. */
+    action: BeaconUiAction
+    onClick: () => unknown
   }[]
   downloadLink?: { url: string; label: string }
   onShowQRCodeClick?: (() => void) | (() => Promise<void>)
@@ -121,6 +124,7 @@ export interface TopWalletsProps {
 }
 
 export interface WalletProps {
+  id: string
   name: string
   image: string
   description?: string
