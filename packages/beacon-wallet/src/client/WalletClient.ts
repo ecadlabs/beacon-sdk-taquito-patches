@@ -1167,8 +1167,10 @@ export class WalletClient extends Client {
       }
     }
     // Remove the permissions granted to these peers. Other dApps may hold a permission for the
-    // same account identifier, so the match is on the sender, not on the account.
+    // same account identifier, so the match is on the sender, not on the account. Both sender
+    // fields are checked, as in replacePeerPermission.
     const isRemoved = (permission: PermissionInfo) =>
+      peerIdsToRemove.includes(permission.senderId) ||
       peerIdsToRemove.includes(permission.appMetadata.senderId)
     const removedCount = permissions.filter(isRemoved).length
     await this.permissionManager.removePermissionsWhere(isRemoved)

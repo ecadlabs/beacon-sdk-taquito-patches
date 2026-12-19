@@ -151,6 +151,51 @@ describe('Wallet peer sender IDs', () => {
     }
   })
 
+  // The wallet's own writers store the same ID in both fields. A row written by other code
+  // through the same storage can differ.
+  const withMetadataSender = (senderId: string, metadataSenderId: string): PermissionInfo => ({
+    ...permission(senderId),
+    accountIdentifier: `${senderId}/${metadataSenderId}`,
+    appMetadata: { senderId: metadataSenderId, name: 'DApp' }
+  })
+
+  it('removePeer() removes a permission that matches the peer by either sender ID', async () => {
+    const { wallet, storage } = await setup()
+    try {
+      await storage.set(StorageKey.PERMISSION_LIST, [
+        withMetadataSender('known-sender', 'metadata-sender'),
+        withMetadataSender('row-sender', 'known-sender'),
+        permission('other-sender')
+      ])
+
+      await wallet.removePeer(known)
+
+      await expect(storage.get(StorageKey.PERMISSION_LIST)).resolves.toEqual([
+        permission('other-sender')
+      ])
+    } finally {
+      await wallet.destroy()
+    }
+  })
+
+  it('removePeer() keeps permissions where neither sender ID is the peer', async () => {
+    const { wallet, storage } = await setup()
+    const kept = [
+      permission('other-sender'),
+      withMetadataSender('other-sender', 'other-metadata-sender'),
+      withMetadataSender('other-row-sender', 'other-sender')
+    ]
+    try {
+      await storage.set(StorageKey.PERMISSION_LIST, [permission('known-sender'), ...kept])
+
+      await wallet.removePeer(known)
+
+      await expect(storage.get(StorageKey.PERMISSION_LIST)).resolves.toEqual(kept)
+    } finally {
+      await wallet.destroy()
+    }
+  })
+
   it('checks wallet peer storage and correlated response types', () => {
     const diagnostics = typeCheckInline(`
       import {
