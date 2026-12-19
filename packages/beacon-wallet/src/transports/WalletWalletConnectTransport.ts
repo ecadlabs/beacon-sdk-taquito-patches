@@ -2,6 +2,7 @@ import { Logger, PeerManager, Serializer, Transport, getSenderId } from '@ecadla
 import {
   BEACON_REQUEST_ACK_ACCEPTED_PROPERTY,
   BEACON_REQUEST_ACK_VERSION,
+  getNonConformingUpdateReason,
   initWalletConnectSignClient,
   offersCorrelatedAcknowledgements,
   parseCorrelatedAcknowledgement,
@@ -41,6 +42,7 @@ import {
   isPublicKeySC
 } from '@ecadlabs/beacon-utils'
 import type { ProposalTypes, SessionTypes, SignClientTypes } from '@walletconnect/types'
+import { WalletConnectPairingRequiredError } from './WalletConnectPairingRequiredError'
 import { WalletConnectProposalRejectedError } from './WalletConnectProposalRejectedError'
 import { WalletConnectWalletCommunicationClient } from './WalletConnectWalletCommunicationClient'
 
@@ -746,17 +748,21 @@ export class WalletWalletConnectTransport extends Transport<
     }
     const formattedAccounts = formatNamespaceAccounts(accounts, meta.hasBeaconSdkVersion)
     const methods = scopes ? getGrantedMethods(scopes) : meta.methods
-
-    const { acknowledged } = await signClient.update({
-      topic,
-      namespaces: {
-        [TEZOS_NAMESPACE]: {
-          accounts: formattedAccounts,
-          methods,
-          events: meta.events
-        }
+    const namespaces = {
+      [TEZOS_NAMESPACE]: {
+        accounts: formattedAccounts,
+        methods,
+        events: meta.events
       }
-    })
+    }
+    // update() rejects namespaces that drop a chain or method the dApp required when it paired.
+    // A missing, expired or keyless session still goes to update(), which reports it and cleans up.
+    const nonConforming = getNonConformingUpdateReason(signClient, topic, namespaces)
+    if (nonConforming) {
+      throw new WalletConnectPairingRequiredError(topic, nonConforming)
+    }
+
+    const { acknowledged } = await signClient.update({ topic, namespaces })
     await acknowledged()
     if (scopes && generation === this.generation && !this.closedTopics.has(topic)) {
       meta.methods = methods

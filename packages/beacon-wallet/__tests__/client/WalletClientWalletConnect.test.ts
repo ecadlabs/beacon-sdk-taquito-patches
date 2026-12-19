@@ -64,7 +64,8 @@ const createMockSignClient = () => {
       relayer: {
         transportOpen: vi.fn().mockResolvedValue(undefined),
         transportClose: vi.fn().mockResolvedValue(undefined)
-      }
+      },
+      crypto: { keychain: { has: vi.fn(() => true) } }
     },
     session: {
       getAll: vi.fn(() => [...sessions.values()]),

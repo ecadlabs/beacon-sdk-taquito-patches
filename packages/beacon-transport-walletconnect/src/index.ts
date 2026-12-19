@@ -21,5 +21,7 @@ export {
   type CorrelatedRequestAcknowledgement
 } from './request-ack'
 
+export { getNonConformingUpdateReason, type SessionUpdateClient } from './session-update'
+
 export const initWalletConnectSignClient = (options: SignClientTypes.Options) =>
   SignClient.init(options)

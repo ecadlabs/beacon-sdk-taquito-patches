@@ -7,7 +7,9 @@ import {
 } from '@ecadlabs/beacon-types'
 import { getAddressFromPublicKey, prefixPublicKey } from '@ecadlabs/beacon-utils'
 import type { SessionTypes } from '@walletconnect/types'
+import { isConformingNamespaces, isValidNamespaces } from '@walletconnect/utils'
 import { WalletClient } from '../../src/client/WalletClient'
+import { WalletConnectPairingRequiredError } from '../../src/transports/WalletConnectPairingRequiredError'
 import type { WalletRequestOutputMessage } from '../../src/types/WalletRequestOutputMessage'
 import { WalletConnectCommunicationClient } from '../../../beacon-transport-walletconnect/src/communication-client/WalletConnectCommunicationClient'
 import {
@@ -23,6 +25,14 @@ const newPublicKey = prefixPublicKey('22'.repeat(32))
 type Handler = (event: unknown) => void | Promise<void>
 let handlers: Map<string, Set<Handler>>
 let walletSession: SessionTypes.Struct
+// The dApp requires all three methods on mainnet, as the Beacon dApp adapter does.
+const requiredNamespaces = {
+  tezos: {
+    chains: ['tezos:mainnet'],
+    methods: ['tezos_getAccounts', 'tezos_send', 'tezos_sign'],
+    events: ['accountsChanged']
+  }
+}
 
 // The wallet SignClient hands approvals and namespace updates to the dApp's controlled SignClient.
 const walletWire = {
@@ -40,6 +50,7 @@ const walletWire = {
       ...mockRemote.session.get(),
       namespaces,
       sessionProperties,
+      requiredNamespaces,
       peer: { ...mockRemote.session.get().peer, publicKey: dappPublicKey }
     }
     Object.assign(mockRemote.session.get(), { namespaces, sessionProperties })
@@ -49,16 +60,27 @@ const walletWire = {
   pair: vi.fn(async () => {}),
   respond: vi.fn(async () => {}),
   emit: vi.fn(async () => {}),
-  update: vi.fn(async ({ namespaces }: { namespaces: SessionTypes.Namespaces }) => ({
-    acknowledged: async () => {
-      walletSession.namespaces = namespaces
-      mockRemote.session.get().namespaces = namespaces
-      mockHandlers.get('session_update')?.({ topic: 'current', params: { namespaces } })
+  update: vi.fn(async ({ namespaces }: { namespaces: SessionTypes.Namespaces }) => {
+    // The checks sign-client's update() runs before it publishes anything.
+    const error =
+      isValidNamespaces(namespaces, 'update()') ??
+      isConformingNamespaces(walletSession.requiredNamespaces, namespaces, 'update()')
+    if (error) {
+      throw new Error(error.message)
     }
-  })),
+
+    return {
+      acknowledged: async () => {
+        walletSession.namespaces = namespaces
+        mockRemote.session.get().namespaces = namespaces
+        mockHandlers.get('session_update')?.({ topic: 'current', params: { namespaces } })
+      }
+    }
+  }),
   disconnect: vi.fn(async () => {}),
   core: {
-    relayer: { transportOpen: vi.fn(async () => {}), transportClose: vi.fn(async () => {}) }
+    relayer: { transportOpen: vi.fn(async () => {}), transportClose: vi.fn(async () => {}) },
+    crypto: { keychain: { has: () => true } }
   }
 }
 
@@ -102,13 +124,7 @@ describe('WalletConnect account change across the wallet and dApp adapters', () 
         id: 1,
         params: {
           proposer: { publicKey: dappPublicKey, metadata: { name: 'dApp', url: '', icons: [] } },
-          requiredNamespaces: {
-            tezos: {
-              chains: ['tezos:mainnet'],
-              methods: ['tezos_getAccounts', 'tezos_send', 'tezos_sign'],
-              events: ['accountsChanged']
-            }
-          },
+          requiredNamespaces,
           sessionProperties: { beacon_sdk_version: 'test' }
         }
       })
@@ -155,4 +171,33 @@ describe('WalletConnect account change across the wallet and dApp adapters', () 
     // The update carries the public key, so the dApp does not ask the wallet for it.
     expect(mockRemote.request).not.toHaveBeenCalled()
   })
+
+  it.each([
+    [
+      'another network',
+      NetworkType.GHOSTNET,
+      [PermissionScope.SIGN, PermissionScope.OPERATION_REQUEST]
+    ],
+    ['fewer methods than required', NetworkType.MAINNET, [PermissionScope.OPERATION_REQUEST]]
+  ])(
+    'keeps the permission and the dApp account when changeAccount asks for %s',
+    async (_case, network, scopes) => {
+      const oldAddress = await getAddressFromPublicKey(oldPublicKey)
+      const permissions = await wallet.getPermissions()
+      expect(permissions).toEqual([expect.objectContaining({ address: oldAddress })])
+
+      const error = await wallet
+        .changeAccount(await getSenderId(dappPublicKey), {
+          publicKey: newPublicKey,
+          network: { type: network },
+          scopes
+        })
+        .catch((reason: unknown) => reason)
+
+      expect(error).toBeInstanceOf(WalletConnectPairingRequiredError)
+      expect(walletWire.update).not.toHaveBeenCalled()
+      expect(await wallet.getPermissions()).toEqual(permissions)
+      expect(dapp.getAccounts()[0]).toBe(oldAddress)
+    }
+  )
 })
