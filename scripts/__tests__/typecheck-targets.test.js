@@ -123,3 +123,18 @@ test('the coverage CLI rejects a missing production-only workspace target', asyn
     /Missing typecheck target: packages[/\\]beacon-sdk[/\\]tsconfig\.json/
   )
 })
+
+test('no TypeScript project silences compiler deprecations', () => {
+  const { execFileSync } = require('node:child_process')
+  const configs = execFileSync('git', ['ls-files', '-z', '*tsconfig*.json'], {
+    cwd: root,
+    encoding: 'utf8'
+  })
+    .split('\0')
+    .filter(Boolean)
+  assert.ok(configs.length > 0)
+  const bypassing = configs.filter((file) =>
+    /"ignoreDeprecations"\s*:/.test(fs.readFileSync(path.join(root, file), 'utf8'))
+  )
+  assert.deepEqual(bypassing, [])
+})
