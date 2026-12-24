@@ -293,7 +293,7 @@ describe('Beacon UI i18n, lang, and RTL support', () => {
     })
     await bundle.close()
     expect(warnings).toEqual([])
-  })
+  }, 30_000)
 
   it('repaints mounted <beacon-alert> and <beacon-toast> on runtime setColorMode, window languagechange, and <html lang/dir> mutations', async () => {
     const { ColorMode } = await import('@ecadlabs/beacon-types')

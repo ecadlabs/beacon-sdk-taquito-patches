@@ -1,6 +1,7 @@
 import React from 'react'
 import { getBeaconMessages, interpolateBeaconMessage } from '@ecadlabs/beacon-types'
 import { WalletProps } from '../../ui/common'
+import { useBeaconUiAction } from '../../actions/useBeaconUiAction'
 
 const Wallet: React.FC<WalletProps> = (props: WalletProps) => {
   const { aria } = getBeaconMessages()
@@ -8,15 +9,12 @@ const Wallet: React.FC<WalletProps> = (props: WalletProps) => {
   const tileLabel = [props.name, props.description, ...(props.tags ?? [])]
     .filter((segment): segment is string => Boolean(segment && segment.length > 0))
     .join(', ')
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (props.disabled) {
-      return
-    }
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      props.onClick()
-    }
-  }
+  const select = useBeaconUiAction(
+    'custom',
+    { type: 'pairing/selectWallet', walletId: props.id },
+    props.onClick,
+    { enabled: !props.disabled, label: props.small ? props.name : tileLabel }
+  )
 
   return (
     <div
@@ -26,12 +24,8 @@ const Wallet: React.FC<WalletProps> = (props: WalletProps) => {
       {!props.small && (
         <div
           className={`wallet-main ${props.mobile ? 'wallet-main-mobile' : ''}`}
-          role="button"
-          tabIndex={props.disabled ? -1 : 0}
           aria-label={tileLabel}
-          aria-disabled={props.disabled ? 'true' : undefined}
-          onClick={props.disabled ? undefined : props.onClick}
-          onKeyDown={handleKeyDown}
+          {...select}
         >
           <div className={`wallet-main-left ${props.mobile ? 'wallet-main-left-mobile' : ''}`}>
             <h3>{props.name}</h3>
@@ -52,15 +46,7 @@ const Wallet: React.FC<WalletProps> = (props: WalletProps) => {
         </div>
       )}
       {props.small && (
-        <div
-          className="wallet-small"
-          role="button"
-          tabIndex={props.disabled ? -1 : 0}
-          aria-label={props.name}
-          aria-disabled={props.disabled ? 'true' : undefined}
-          onClick={props.disabled ? undefined : props.onClick}
-          onKeyDown={handleKeyDown}
-        >
+        <div className="wallet-small" aria-label={props.name} {...select}>
           <img src={props.image} alt={logoAlt} />
           <h3>{props.name}</h3>
         </div>

@@ -270,7 +270,7 @@ describe('Beacon UI accessibility (WCAG / WAI-ARIA, keyboard, focus, live region
   it('supports keyboard activation (Enter / Space) across ButtonIcon, Info, Wallet, TopWallets, and Wallets controls while preserving E2E selectors', () => {
     const onIconClick = vi.fn()
     const { unmount: unmountIcon } = render(
-      <ButtonIcon ariaLabel="Custom Action" onClick={onIconClick}>
+      <ButtonIcon ariaLabel="Custom Action" action={{ type: 'toast/close' }} onAction={onIconClick}>
         <CloseIcon />
       </ButtonIcon>
     )
@@ -298,6 +298,7 @@ describe('Beacon UI accessibility (WCAG / WAI-ARIA, keyboard, focus, live region
     const onWalletClick = vi.fn()
     const { unmount: unmountWallet } = render(
       <Wallet
+        id="kukai"
         name="Kukai"
         image="kukai.svg"
         description="Web App"
@@ -316,7 +317,13 @@ describe('Beacon UI accessibility (WCAG / WAI-ARIA, keyboard, focus, live region
 
     const onDisabledWalletClick = vi.fn()
     const { container: disabledContainer, unmount: unmountDisabled } = render(
-      <Wallet name="Temple" image="temple.svg" disabled onClick={onDisabledWalletClick} />
+      <Wallet
+        id="temple"
+        name="Temple"
+        image="temple.svg"
+        disabled
+        onClick={onDisabledWalletClick}
+      />
     )
     const disabledTile = disabledContainer.querySelector('.wallet-main')
     expect(disabledTile).toHaveAttribute('aria-disabled', 'true')

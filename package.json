@@ -54,6 +54,7 @@
     "test:node-consumers": "node scripts/test-node-consumers.mjs",
     "lint:baseline": "node scripts/lint-new-findings.mjs --update-baseline",
     "lint:tooling": "eslint --config eslint.tooling.config.mjs --max-warnings 0 .",
+    "check:ui-interactions": "node scripts/ui-interactions.mjs --check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "node scripts/typecheck.mjs",

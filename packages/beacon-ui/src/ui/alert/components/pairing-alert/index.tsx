@@ -18,6 +18,7 @@ import {
 import type { MergedWallet } from '../../../../utils/wallets'
 import { runUICallback } from '../../../../utils/callback'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { getBeaconUiState, publishBeaconUiState } from '../../../../actions/registry'
 import { WCInitError } from './components/wc-init-error'
 import { QRCode } from './components/qr-code'
 import { MobilePairing } from './components/mobile-pairing'
@@ -84,6 +85,7 @@ const ExtensionInstall = ({
         {
           label: installed ? ui.useExtension : ui.installExtension,
           type: 'primary',
+          action: { type: installed ? 'pairing/connectExtension' : 'pairing/installExtension' },
           onClick: installed ? onConnectExtension : onInstallExtension
         }
       ]}
@@ -115,7 +117,14 @@ const InstallView = ({
           border
           title={interpolateBeaconMessage(ui.connectWithWeb, { wallet: wallet.name })}
           description={ui.connectWithWebDescription}
-          buttons={[{ label: ui.useBrowser, type: 'primary', onClick: onOpenWeb }]}
+          buttons={[
+            {
+              label: ui.useBrowser,
+              type: 'primary',
+              action: { type: 'pairing/openWeb' },
+              onClick: onOpenWeb
+            }
+          ]}
         />
       )}
       {!isMobile && wallet.types.includes('extension') && (
@@ -132,8 +141,18 @@ const InstallView = ({
           title={interpolateBeaconMessage(ui.connectWithDesktopApp, { wallet: wallet.name })}
           description={ui.connectWithDesktopDescription}
           buttons={[
-            { label: ui.openDesktopApp, type: 'primary', onClick: onOpenDesktop },
-            { label: ui.downloadDesktopApp, type: 'secondary', onClick: onDownloadDesktop }
+            {
+              label: ui.openDesktopApp,
+              type: 'primary',
+              action: { type: 'pairing/openDesktop' },
+              onClick: onOpenDesktop
+            },
+            {
+              label: ui.downloadDesktopApp,
+              type: 'secondary',
+              action: { type: 'pairing/downloadDesktop' },
+              onClick: onDownloadDesktop
+            }
           ]}
         />
       )}
@@ -295,6 +314,20 @@ export const PairingAlert: React.FC<PairingAlertProps> = (props) => {
       'autoStart'
     )
   }, [soleWallet, props.open, wcPayload, p2pPayload, postPayload])
+
+  useLayoutEffect(() => {
+    if (!props.open) {
+      return
+    }
+    publishBeaconUiState({
+      alert: {
+        ...getBeaconUiState().alert,
+        view: state,
+        loading: isLoading,
+        selectedWalletId: wallet?.id
+      }
+    })
+  }, [props.open, state, isLoading, wallet?.id])
 
   const qrProps: Omit<QRCodeProps, 'isMobile'> = {
     wallet,

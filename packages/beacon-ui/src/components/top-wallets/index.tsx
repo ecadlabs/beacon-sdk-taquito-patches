@@ -6,6 +6,25 @@ import {
 } from '@ecadlabs/beacon-types'
 import { TopWalletsProps } from '../../ui/common'
 import { Wallet } from '../wallet'
+import { useBeaconUiAction } from '../../actions/useBeaconUiAction'
+
+const OtherWalletsTile: React.FC<{
+  disabled?: boolean
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}> = ({ disabled, label, onClick, children }) => {
+  const bind = useBeaconUiAction('custom', { type: 'pairing/showAllWallets' }, onClick, {
+    enabled: !disabled,
+    label
+  })
+
+  return (
+    <div className="top-wallets-other-wallets" aria-label={label} {...bind}>
+      {children}
+    </div>
+  )
+}
 
 interface IntlWithListFormat {
   ListFormat?: new (
@@ -50,6 +69,7 @@ const TopWallets: React.FC<TopWalletsProps> = (props: TopWalletsProps) => {
         {props.wallets.map((wallet) => (
           <Wallet
             key={wallet.id}
+            id={wallet.id}
             disabled={props.disabled}
             mobile={props.isMobile}
             name={wallet.name}
@@ -60,22 +80,10 @@ const TopWallets: React.FC<TopWalletsProps> = (props: TopWalletsProps) => {
           />
         ))}
         {props.otherWallets && (
-          <div
-            className="top-wallets-other-wallets"
-            role="button"
-            tabIndex={props.disabled ? -1 : 0}
-            aria-label={`${ui.otherWallets}, ${ui.otherWalletsDescription}`}
-            aria-disabled={props.disabled ? 'true' : undefined}
-            onClick={props.disabled ? undefined : props.otherWallets.onClick}
-            onKeyDown={(e) => {
-              if (props.disabled) {
-                return
-              }
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                props.otherWallets?.onClick()
-              }
-            }}
+          <OtherWalletsTile
+            disabled={props.disabled}
+            label={`${ui.otherWallets}, ${ui.otherWalletsDescription}`}
+            onClick={props.otherWallets.onClick}
           >
             <div className="top-wallets-other-wallets-left">
               <h3>{ui.otherWallets}</h3>
@@ -96,7 +104,7 @@ const TopWallets: React.FC<TopWalletsProps> = (props: TopWalletsProps) => {
                 alt={interpolateBeaconMessage(aria.otherWalletLogoAlt, { index: 3 })}
               />
             </div>
-          </div>
+          </OtherWalletsTile>
         )}
       </div>
     </div>

@@ -101,7 +101,14 @@ export const MobilePairing: FC<MobilePairingProps> = ({
         suffix: suffixMap.get(wallet.id) ?? ''
       })}
       description={''}
-      buttons={[{ label: ui.useApp, type: 'primary', onClick: openApp }]}
+      buttons={[
+        {
+          label: ui.useApp,
+          type: 'primary',
+          action: { type: 'pairing/openMobileApp' },
+          onClick: openApp
+        }
+      ]}
       downloadLink={
         wallet.name.toLowerCase().includes('kukai') && isIOS(window)
           ? { label: ui.getKukaiMobile, url: 'https://ios.kukai.app' }

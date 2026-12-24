@@ -1,18 +1,22 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { BeaconUiAction } from '../../../actions/registry'
 
+/**
+ * Turn mouse drags on the toast into `toast/move` actions. The toast registers the handler, so a
+ * drag and `dispatchBeaconUiAction({ type: 'toast/move', x, y })` move it the same way.
+ *
+ * @param dispatchOwnAction runs the `toast/move` registration of the toast that is dragged
+ * @param resetTrigger changing it ends a drag in progress
+ * @param offset the toast's current offset, where the next drag starts from
+ * @param enabled false returns no handlers (touch devices)
+ */
 export const useDrag = (
-  handler: (state: { offset: [number, number] }) => void,
-  resetTrigger?: boolean
-) => {
-  const dragRef = useRef<{
-    startX: number
-    startY: number
-    minX: number
-    maxX: number
-    minY: number
-    maxY: number
-    isDragging: boolean
-  }>({
+  dispatchOwnAction: (action: BeaconUiAction) => boolean,
+  resetTrigger: boolean | undefined,
+  offset: [number, number],
+  enabled = true
+): { onMouseDown?: (e: React.MouseEvent) => void } => {
+  const dragRef = useRef({
     startX: 0,
     startY: 0,
     minX: -Infinity,
@@ -21,75 +25,61 @@ export const useDrag = (
     maxY: Infinity,
     isDragging: false
   })
-  const positionRef = useRef<[number, number]>([0, 0])
-
-  const handlerRef = useRef(handler)
-
-  useEffect(() => {
-    handlerRef.current = handler
-  }, [handler])
+  const offsetRef = useRef(offset)
+  useLayoutEffect(() => {
+    offsetRef.current = offset
+  })
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault()
-    const currentOffset = positionRef.current
-    dragRef.current.isDragging = true
-    dragRef.current.startX = e.clientX - currentOffset[0]
-    dragRef.current.startY = e.clientY - currentOffset[1]
+    const drag = dragRef.current
+    const [offsetX, offsetY] = offsetRef.current
+    drag.isDragging = true
+    drag.startX = e.clientX - offsetX
+    drag.startY = e.clientY - offsetY
+    drag.minX = -Infinity
+    drag.maxX = Infinity
+    drag.minY = -Infinity
+    drag.maxY = Infinity
 
-    const target = e.currentTarget as HTMLElement | null
-    const rect = target?.getBoundingClientRect?.()
+    const rect = (e.currentTarget as HTMLElement | null)?.getBoundingClientRect?.()
     if (rect && (rect.width > 0 || rect.height > 0)) {
-      const baseLeft = rect.left - currentOffset[0]
-      const baseRight = rect.right - currentOffset[0]
-      const baseTop = rect.top - currentOffset[1]
-      const baseBottom = rect.bottom - currentOffset[1]
-
-      dragRef.current.minX = -baseLeft
-      dragRef.current.maxX = Math.max(-baseLeft, window.innerWidth - baseRight)
-      dragRef.current.minY = -baseTop
-      dragRef.current.maxY = Math.max(-baseTop, window.innerHeight - baseBottom)
-    } else {
-      dragRef.current.minX = -Infinity
-      dragRef.current.maxX = Infinity
-      dragRef.current.minY = -Infinity
-      dragRef.current.maxY = Infinity
+      const baseLeft = rect.left - offsetX
+      const baseTop = rect.top - offsetY
+      drag.minX = -baseLeft
+      drag.maxX = Math.max(-baseLeft, window.innerWidth - (rect.right - offsetX))
+      drag.minY = -baseTop
+      drag.maxY = Math.max(-baseTop, window.innerHeight - (rect.bottom - offsetY))
     }
   }
 
   useEffect(() => {
-    dragRef.current.isDragging = false
-    if (resetTrigger !== undefined) {
-      positionRef.current = [0, 0]
-    }
+    const drag = dragRef.current
+    drag.isDragging = false
 
     const handleMouseMove = (e: MouseEvent) => {
-      if (!dragRef.current.isDragging) {
+      if (!drag.isDragging) {
         return
       }
-
-      const rawX = e.clientX - dragRef.current.startX
-      const rawY = e.clientY - dragRef.current.startY
-      const newX = Math.min(dragRef.current.maxX, Math.max(dragRef.current.minX, rawX))
-      const newY = Math.min(dragRef.current.maxY, Math.max(dragRef.current.minY, rawY))
-
-      positionRef.current = [newX, newY]
-      handlerRef.current({ offset: [newX, newY] })
+      dispatchOwnAction({
+        type: 'toast/move',
+        x: Math.min(drag.maxX, Math.max(drag.minX, e.clientX - drag.startX)),
+        y: Math.min(drag.maxY, Math.max(drag.minY, e.clientY - drag.startY))
+      })
     }
     const handleMouseUp = () => {
-      dragRef.current.isDragging = false
+      drag.isDragging = false
     }
 
     document.addEventListener('mousemove', handleMouseMove)
     document.addEventListener('mouseup', handleMouseUp)
 
     return () => {
-      dragRef.current.isDragging = false
+      drag.isDragging = false
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
     }
-  }, [resetTrigger])
+  }, [resetTrigger, dispatchOwnAction])
 
-  const bindDrag = () => ({ onMouseDown: handleMouseDown })
-
-  return bindDrag
+  return enabled ? { onMouseDown: handleMouseDown } : {}
 }

@@ -5,6 +5,7 @@ import { getBeaconDirection, resolveBeaconLang, subscribeBeaconI18n } from '@eca
 import { Toast } from '../../components/toast'
 import { Subject, Subscription } from '../../utils/subject'
 import { ToastConfig } from '../common'
+import { publishBeaconUiState } from '../../actions/registry'
 
 // Import the bundled CSS as a raw string
 import { getColorMode, subscribeColorMode } from '../../utils/colorMode'
@@ -53,6 +54,7 @@ const closeToast = () => {
   lastCallTimestamp = 0
   config$.next(undefined)
   show$.next(false)
+  publishBeaconUiState({ toast: { open: false } })
 }
 
 const ToastRoot = (props: ToastConfig) => {
@@ -155,6 +157,7 @@ const applyToastConfig = (config: ToastConfig) => {
   clearAutoCloseTimer()
   config$.next(config)
   show$.next(true)
+  publishBeaconUiState({ toast: { open: true, body: config.body, state: config.state } })
   if (config.timer) {
     lastTimer = setTimeout(() => {
       lastTimer = undefined

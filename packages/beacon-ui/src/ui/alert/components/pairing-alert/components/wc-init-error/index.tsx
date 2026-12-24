@@ -1,6 +1,7 @@
 import React from 'react'
 import { getBeaconMessages } from '@ecadlabs/beacon-types'
 import { Info } from '../../../../../../components/info'
+import { ActionLink } from '../../../../../../components/action-link'
 import { WCInitErrorProps } from '../../../../../common'
 import { getWalletConnectErrorCopy } from '../../../../../../i18n/messages'
 
@@ -16,9 +17,9 @@ const WCInitError: React.FC<WCInitErrorProps> = ({ title, reason }) => {
         {copy.link ? (
           <>
             {' '}
-            <a href={copy.link.url} target="_blank" rel="noopener noreferrer">
+            <ActionLink href={copy.link.url} target="_blank">
               {copy.link.label}
-            </a>
+            </ActionLink>
             .
           </>
         ) : null}

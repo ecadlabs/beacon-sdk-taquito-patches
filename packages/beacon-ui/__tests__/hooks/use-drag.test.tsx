@@ -1,5 +1,21 @@
 import { render, fireEvent } from '@testing-library/react'
+import { useEffect, useState } from 'react'
 import { useDrag } from '../../src/components/toast/hooks/useDrag'
+import { useBeaconUiHandler } from '../../src/actions/useBeaconUiAction'
+
+// Mirrors the toast: drags dispatch toast/move, the registered handler moves the element.
+const useDragHarness = (handler: (state: { offset: [number, number] }) => void, open?: boolean) => {
+  const [offset, setOffset] = useState<[number, number]>([0, 0])
+  useEffect(() => setOffset([0, 0]), [open])
+  const move = useBeaconUiHandler({ type: 'toast/move', x: 0, y: 0 }, (action) => {
+    if (action.type === 'toast/move') {
+      setOffset([action.x, action.y])
+      handler({ offset: [action.x, action.y] })
+    }
+  })
+
+  return useDrag(move.dispatchOwnAction, open, offset)
+}
 
 describe('useDrag hook', () => {
   test('uses the current handler during a drag and stops after reset or unmount', () => {
@@ -12,8 +28,8 @@ describe('useDrag hook', () => {
       handler: (state: { offset: [number, number] }) => void
       open: boolean
     }) => {
-      const bindDrag = useDrag(handler, open)
-      return <div data-testid="drag-element" {...bindDrag()} />
+      const bindDrag = useDragHarness(handler, open)
+      return <div data-testid="drag-element" {...bindDrag} />
     }
     const { getByTestId, rerender, unmount } = render(
       <TestComponent handler={firstHandler} open={true} />
@@ -40,8 +56,8 @@ describe('useDrag hook', () => {
     const handler = vi.fn()
 
     const TestComponent = () => {
-      const bindDrag = useDrag(handler)
-      return <div data-testid="drag-element" {...bindDrag()} />
+      const bindDrag = useDragHarness(handler)
+      return <div data-testid="drag-element" {...bindDrag} />
     }
 
     const { getByTestId } = render(<TestComponent />)
@@ -71,8 +87,8 @@ describe('useDrag hook', () => {
     const handler = vi.fn()
 
     const TestComponent = () => {
-      const bindDrag = useDrag(handler)
-      return <div data-testid="drag-element" {...bindDrag()} />
+      const bindDrag = useDragHarness(handler)
+      return <div data-testid="drag-element" {...bindDrag} />
     }
 
     render(<TestComponent />)
@@ -89,8 +105,8 @@ describe('useDrag hook', () => {
     const handler = vi.fn()
 
     const TestComponent = () => {
-      const bindDrag = useDrag(handler)
-      return <div data-testid="drag-element" {...bindDrag()} />
+      const bindDrag = useDragHarness(handler)
+      return <div data-testid="drag-element" {...bindDrag} />
     }
 
     const { getByTestId } = render(<TestComponent />)

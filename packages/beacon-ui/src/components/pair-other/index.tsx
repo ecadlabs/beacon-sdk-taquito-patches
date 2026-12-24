@@ -10,6 +10,26 @@ import { WCInitError } from '../../ui/alert/components/pairing-alert/components/
 
 import { PairOtherProps, WalletConnectSyncCode } from '../../ui/common'
 import { unwrapWalletConnectResult } from '../../utils/walletconnect'
+import { useBeaconUiAction } from '../../actions/useBeaconUiAction'
+
+const QrKindButton: React.FC<{
+  kind: 'p2p' | 'walletconnect'
+  label: string
+  onSelect: (kind: 'p2p' | 'walletconnect') => Promise<void>
+}> = ({ kind, label, onSelect }) => {
+  const bind = useBeaconUiAction(
+    'button',
+    { type: 'pairing/selectQrKind', kind },
+    () => onSelect(kind),
+    { label }
+  )
+
+  return (
+    <button type="button" className="wallets-button" {...bind}>
+      {label}
+    </button>
+  )
+}
 
 interface PairOtherSelection {
   payload: PairOtherProps['p2pPayload'] | PairOtherProps['wcPayload']
@@ -168,22 +188,14 @@ export const PairOther: React.FC<PairOtherProps> = (props: PairOtherProps) => {
           </span>
         )}
         {hasBeacon && (
-          <button
-            type="button"
-            className="wallets-button"
-            onClick={() => buttonClickHandler('p2p')}
-          >
-            {ui.beaconQrOption}
-          </button>
+          <QrKindButton kind="p2p" label={ui.beaconQrOption} onSelect={buttonClickHandler} />
         )}
         {hasWalletConnect && (
-          <button
-            type="button"
-            className="wallets-button"
-            onClick={() => buttonClickHandler('walletconnect')}
-          >
-            {ui.walletConnectQrOption}
-          </button>
+          <QrKindButton
+            kind="walletconnect"
+            label={ui.walletConnectQrOption}
+            onSelect={buttonClickHandler}
+          />
         )}
       </div>
     )

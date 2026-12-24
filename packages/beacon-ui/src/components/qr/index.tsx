@@ -5,6 +5,7 @@ import { QRProps } from '../../ui/common'
 import { getTzip10Link } from '../../utils/get-tzip10-link'
 import { getQrData } from '../../utils/qr'
 import { runUICallback } from '../../utils/callback'
+import { useBeaconUiAction } from '../../actions/useBeaconUiAction'
 
 const COPY_RESET_TIMEOUT = 3000
 
@@ -69,18 +70,15 @@ export const QR: React.FC<QRProps> = (props: QRProps) => {
     }
   }
 
-  const handleKeyDownClipboard = async (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      await handleCopyClipboard()
-    }
-  }
-
   const { ui, aria } = getBeaconMessages()
   const standardName = props.isWalletConnect ? ui.walletConnectQrOption : ui.beaconQrOption
   const qrAriaLabel = interpolateBeaconMessage(aria.qrCodeAlt, {
     standard: standardName,
     wallet: props.walletName
+  })
+  const copyLabel = `${qrAriaLabel}. ${copied ? aria.copiedToClipboard : aria.copyQrToClipboard}`
+  const copy = useBeaconUiAction('custom', { type: 'qr/copy' }, handleCopyClipboard, {
+    label: copyLabel
   })
   const accessibleQrSvg = withAccessibleSvgAttributes(qrSVG, qrAriaLabel)
 
@@ -101,12 +99,9 @@ export const QR: React.FC<QRProps> = (props: QRProps) => {
       </div>
       <div
         className="qr-right"
-        role="button"
-        tabIndex={0}
-        aria-label={`${qrAriaLabel}. ${copied ? aria.copiedToClipboard : aria.copyQrToClipboard}`}
+        aria-label={copyLabel}
         style={props.isMobile ? { backgroundColor: 'transparent' } : {}}
-        onClick={handleCopyClipboard}
-        onKeyDown={handleKeyDownClipboard}
+        {...copy}
       >
         <div dangerouslySetInnerHTML={{ __html: accessibleQrSvg }} className="qr-svg-wrapper" />
         {copied ? (
