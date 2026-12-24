@@ -321,5 +321,5 @@ Use Node.js 24 for local development and release tooling. The minimum
 workspace version remains Node.js 22.12.0. Maintenance LTS releases remain
 supported; end-of-life and Current releases are outside the tested matrix.
 
-See [Node.js support](docs/node-support.md) for installed package checks and
-how Node loads imports.
+See [Node.js support](docs/node-support.md) for installed package checks,
+how Node loads imports and the Jest setup for ESM-only dependencies.

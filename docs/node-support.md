@@ -42,6 +42,38 @@ server-side wallet client. Node's web-like globals do not supply those features.
 Node's `import` and `require` load the same CommonJS build. This lets both
 forms share module state. Browser bundlers use the ESM build.
 
+## ESM-only dependencies
+
+`@ecadlabs/beacon-core` depends on packages that ship only ES modules:
+`@stablelib/*` 2.x (`nacl`, `blake2b`, `utf8` and their dependencies) and
+`@noble/hashes` 2.x, which requires Node 20.19.0 or later. The CommonJS build
+loads them with `require`. Node supports `require` of ES modules without a
+flag from 20.19.0 on the 20.x line and from 22.12.0, so every Node version in
+the tested matrix loads them.
+
+Jest uses its own module loader. With its default configuration, a test that
+loads `@ecadlabs/beacon-core` stops at the first of these packages: Jest 30.5
+reports `Must use import to load ES Module`, earlier versions
+`SyntaxError: Unexpected token 'export'`. Use one of these fixes:
+
+- On Node 24.9.0 or later, run Jest 30.4.0 or later with
+  `NODE_OPTIONS=--experimental-vm-modules`. Jest then loads the ES modules
+  directly. Jest 30.3.0 and earlier fail with
+  `Must use import to load ES Module` even with this flag.
+- Let your Jest transform compile both package families to CommonJS. npm can
+  install `@noble/hashes` under `node_modules/@ecadlabs/beacon-core/node_modules`,
+  so the pattern must match at any depth:
+
+```js
+// jest.config.js
+module.exports = {
+  transformIgnorePatterns: ['/node_modules/(?!.*(@noble/hashes|@stablelib)/)']
+}
+```
+
+The transform must convert ES modules, for example `babel-jest` with a
+project-wide `babel.config.js` that uses `@babel/preset-env`.
+
 ## Source compatibility
 
 Keep Node typings at the oldest supported runtime, currently Node 22. A Node
