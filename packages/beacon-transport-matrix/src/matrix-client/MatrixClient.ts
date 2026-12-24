@@ -32,6 +32,12 @@ const RETRY_INTERVAL = 5000
 const MAX_RENEWAL_BACKOFF_MS = 300_000
 // Upper bound for a wait the server asks for. Synapse asks for about 321 s after repeated logins.
 const MAX_RETRY_AFTER_MS = 3_600_000
+// How long the relay may hold an idle /sync. Some NATs forget a TCP connection after 60 idle
+// seconds and drop the reply to a longer poll without a reset, so the client would only notice
+// at its own timeout, which adds a 10 second grace.
+const LONG_POLL_TIMEOUT_MS = 55_000
+// The hold to use once something on the way to the relay turns out to end longer polls.
+const SHORT_LONG_POLL_TIMEOUT_MS = 30_000
 const MIN_WAKE_SYNC_AGE_MS = 1000
 
 const getMatrixErrorCode = (error: unknown): string | undefined => {
@@ -109,9 +115,11 @@ const renewalFailure = (cause: unknown): RenewalFailedMarker => ({
 
 interface ActiveSyncAttempt {
   controller: AbortController
+  accessToken: string
   startedAt: number
   canAbortOnWake: boolean
   abortedByWake: boolean
+  abortedForRenewal: boolean
 }
 
 const WAKE_REFRESH_SENTINEL = Symbol('MatrixWakeRefresh')
@@ -129,6 +137,8 @@ export class MatrixClient {
   private pollingRetry:
     { timer: ReturnType<typeof setTimeout>; complete: () => void; wakeable: boolean } | undefined
   private activeSync: ActiveSyncAttempt | undefined
+  private longPollTimeoutMs = LONG_POLL_TIMEOUT_MS
+  private droppedLongPolls = 0
   private cleanupWakeListeners: (() => void) | undefined
   private _isReady: ExposedPromise<void> = this.createReadiness()
   private txnIdLock: Promise<void> = Promise.resolve()
@@ -294,7 +304,7 @@ export class MatrixClient {
             await this.store.update({
               isRunning: true,
               syncToken: pollingResponse.next_batch,
-              pollingTimeout: 30000,
+              pollingTimeout: this.longPollTimeoutMs,
               pollingRetries: 0,
               rooms: MatrixRoom.fromSync(pollingResponse.rooms)
             })
@@ -587,6 +597,28 @@ export class MatrixClient {
     }
   }
 
+  /**
+   * Called when a request other than /sync finds `refusedToken` refused. Renewal runs in the sync
+   * loop, which may be waiting on a /sync the relay holds for up to `LONG_POLL_TIMEOUT_MS`. End that
+   * /sync, or a retry wait that a wake event could also end, so the loop renews now. A renewal
+   * backoff or a wait the server asked for is left to run out.
+   */
+  private renewRefusedToken(refusedToken: string): void {
+    if (!this.isActive || this.store.get('accessToken') !== refusedToken) {
+      return
+    }
+    if (this.pollingRetry?.wakeable) {
+      this.clearPollingRetry()
+    }
+    const active = this.activeSync
+    if (active && active.accessToken === refusedToken && !active.controller.signal.aborted) {
+      active.abortedForRenewal = true
+      active.controller.abort(
+        new DOMException('Matrix sync ended to renew the token', 'AbortError')
+      )
+    }
+  }
+
   private registerWakeListeners(): void {
     this.cleanupWakeListeners?.()
     const onWake = (): void => {
@@ -810,29 +842,71 @@ export class MatrixClient {
   }
 
   /**
+   * Use shorter polls from now on if a proxy ended this /sync because it was held too long.
+   *
+   * Only a /sync that had been held for 30 seconds counts, because a shorter hold does not help
+   * the others. An HTTP error without a Matrix error code comes from a proxy, for example a 504.
+   * A dropped connection can also mean that the device slept or changed network, so it takes two
+   * of them without a fully held poll in between. A relay outage mistaken for such a proxy costs
+   * extra requests, nothing else.
+   */
+  private async shortenCutLongPoll(error: unknown, heldMs: number): Promise<void> {
+    // A failed fetch rejects with a named error. For an HTTP error MatrixHttpClient throws the
+    // response body, which has no name.
+    const errorName = (error as { name?: unknown } | null | undefined)?.name
+    if (
+      this.longPollTimeoutMs === SHORT_LONG_POLL_TIMEOUT_MS ||
+      heldMs < SHORT_LONG_POLL_TIMEOUT_MS ||
+      getMatrixErrorCode(error) !== undefined ||
+      // stop() or this client's own timeout, not the proxy.
+      errorName === 'AbortError'
+    ) {
+      return
+    }
+    if (errorName !== undefined && ++this.droppedLongPolls < 2) {
+      return
+    }
+    this.longPollTimeoutMs = SHORT_LONG_POLL_TIMEOUT_MS
+    await this.store.update({ pollingTimeout: SHORT_LONG_POLL_TIMEOUT_MS })
+  }
+
+  /**
    * Get state from server
    */
   private async sync(canAbortOnWake = false): Promise<MatrixSyncResponse> {
     return this.requiresAuthorization('sync', async (accessToken) => {
       const syncAttempt: ActiveSyncAttempt = {
         controller: new AbortController(),
+        accessToken,
         startedAt: Date.now(),
         canAbortOnWake,
-        abortedByWake: false
+        abortedByWake: false,
+        abortedForRenewal: false
       }
       this.activeSync = syncAttempt
       const filter = this.syncFilter
       const filterId = filter?.userId === this.store.get('userId') ? filter?.id : undefined
       try {
-        return await this.eventService.sync(accessToken, {
+        const response = await this.eventService.sync(accessToken, {
           pollingTimeout: this.store.get('pollingTimeout'),
           syncToken: this.store.get('syncToken'),
           filter: filterId,
           signal: syncAttempt.controller.signal
         })
+        if (Date.now() - syncAttempt.startedAt >= LONG_POLL_TIMEOUT_MS) {
+          this.droppedLongPolls = 0
+        }
+
+        return response
       } catch (error) {
         if (syncAttempt.abortedByWake) {
           throw WAKE_REFRESH_SENTINEL
+        }
+        if (syncAttempt.abortedForRenewal) {
+          // Take the same renewal path as a /sync the server refused.
+          throw Object.assign(new Error('Access token refused on another request'), {
+            errcode: 'M_UNKNOWN_TOKEN'
+          })
         }
         const errcode = getMatrixErrorCode(error)
         if (
@@ -843,6 +917,7 @@ export class MatrixClient {
           // The server no longer knows the filter: sync unfiltered rather than fail every poll.
           this.syncFilter = undefined
         }
+        await this.shortenCutLongPoll(error, Date.now() - syncAttempt.startedAt)
         throw error
       } finally {
         if (this.activeSync === syncAttempt) {
@@ -872,7 +947,14 @@ export class MatrixClient {
       return Promise.reject(`${name} requires authorization but no access token has been provided.`)
     }
 
-    return action(storedToken)
+    try {
+      return await action(storedToken)
+    } catch (error) {
+      if (name !== 'sync' && getMatrixErrorCode(error) === 'M_UNKNOWN_TOKEN') {
+        this.renewRefusedToken(storedToken)
+      }
+      throw error
+    }
   }
 
   /**
