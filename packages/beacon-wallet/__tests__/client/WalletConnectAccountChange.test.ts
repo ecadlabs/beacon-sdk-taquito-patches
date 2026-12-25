@@ -25,6 +25,10 @@ const newPublicKey = prefixPublicKey('22'.repeat(32))
 type Handler = (event: unknown) => void | Promise<void>
 let handlers: Map<string, Set<Handler>>
 let walletSession: SessionTypes.Struct
+// How the relay treats the next session update: it reaches the dApp at once, it waits for a dApp
+// that is offline, or the relay does not take it.
+let relay: 'delivers' | 'holds' | 'refuses'
+let deliverHeldUpdate: () => void
 // The dApp requires all three methods on mainnet, as the Beacon dApp adapter does.
 const requiredNamespaces = {
   tezos: {
@@ -69,13 +73,23 @@ const walletWire = {
       throw new Error(error.message)
     }
 
-    return {
-      acknowledged: async () => {
-        walletSession.namespaces = namespaces
-        mockRemote.session.get().namespaces = namespaces
-        mockHandlers.get('session_update')?.({ topic: 'current', params: { namespaces } })
-      }
+    const deliver = () => {
+      mockRemote.session.get().namespaces = namespaces
+      mockHandlers.get('session_update')?.({ topic: 'current', params: { namespaces } })
     }
+    // A refused message does not reject update(). sign-client logs it and keeps the old namespaces.
+    if (relay !== 'refuses') {
+      walletSession = { ...walletSession, namespaces }
+    }
+    if (relay === 'delivers') {
+      deliver()
+    } else if (relay === 'holds') {
+      deliverHeldUpdate = deliver
+    }
+
+    // None of the three settles this in time: sign-client drops an answer or a failure that comes
+    // before acknowledged() is called, and an offline dApp does not answer.
+    return { acknowledged: () => new Promise<void>(() => {}) }
   }),
   disconnect: vi.fn(async () => {}),
   core: {
@@ -109,6 +123,7 @@ describe('WalletConnect account change across the wallet and dApp adapters', () 
     vi.clearAllMocks()
     resetWire()
     handlers = new Map()
+    relay = 'delivers'
     wallet = new WalletClient({
       name: 'account-change-wallet',
       storage: new LocalStorage(),
@@ -168,8 +183,46 @@ describe('WalletConnect account change across the wallet and dApp adapters', () 
       )
     )
     expect(dapp.getAccounts()[0]).toBe(await getAddressFromPublicKey(newPublicKey))
+    expect(await wallet.getPermissions()).toEqual([
+      expect.objectContaining({ address: await getAddressFromPublicKey(newPublicKey) })
+    ])
     // The update carries the public key, so the dApp does not ask the wallet for it.
     expect(mockRemote.request).not.toHaveBeenCalled()
+  })
+
+  it('stores the account while the dApp is offline, and the dApp takes it when it returns', async () => {
+    const newAddress = await getAddressFromPublicKey(newPublicKey)
+    relay = 'holds'
+
+    await wallet.changeAccount(await getSenderId(dappPublicKey), {
+      publicKey: newPublicKey,
+      network: { type: NetworkType.MAINNET },
+      scopes: [PermissionScope.SIGN, PermissionScope.OPERATION_REQUEST]
+    })
+
+    expect(await wallet.getPermissions()).toEqual([
+      expect.objectContaining({ address: newAddress })
+    ])
+    expect(dapp.getAccounts()[0]).toBe(await getAddressFromPublicKey(oldPublicKey))
+    deliverHeldUpdate()
+    expect(dapp.getAccounts()[0]).toBe(newAddress)
+  })
+
+  it('keeps the permission and the dApp account when the relay does not take the update', async () => {
+    const permissions = await wallet.getPermissions()
+    relay = 'refuses'
+
+    await expect(
+      wallet.changeAccount(await getSenderId(dappPublicKey), {
+        publicKey: newPublicKey,
+        network: { type: NetworkType.MAINNET },
+        scopes: [PermissionScope.SIGN, PermissionScope.OPERATION_REQUEST]
+      })
+    ).rejects.toThrow('The WalletConnect session update could not be sent')
+
+    expect(walletWire.update).toHaveBeenCalledTimes(1)
+    expect(await wallet.getPermissions()).toEqual(permissions)
+    expect(dapp.getAccounts()[0]).toBe(await getAddressFromPublicKey(oldPublicKey))
   })
 
   it.each([

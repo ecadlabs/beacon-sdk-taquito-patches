@@ -762,8 +762,19 @@ export class WalletWalletConnectTransport extends Transport<
       throw new WalletConnectPairingRequiredError(topic, nonConforming)
     }
 
-    const { acknowledged } = await signClient.update({ topic, namespaces })
-    await acknowledged()
+    const getNamespaces = () =>
+      signClient.session.getAll().find((entry) => entry.topic === topic)?.namespaces
+    const previous = getNamespaces()
+    // Do not wait for acknowledged(). The relay keeps the update for a dApp that is offline, so the
+    // dApp can still apply it after acknowledged() gave up. SignClient also loses an answer that
+    // arrives before update() returns, and acknowledged() then waits five minutes for nothing.
+    await signClient.update({ topic, namespaces })
+    // update() also returns normally when the relay did not take the message. It then restores the
+    // previous namespaces.
+    const current = getNamespaces()
+    if (!current || current === previous) {
+      throw new Error('The WalletConnect session update could not be sent')
+    }
     if (scopes && generation === this.generation && !this.closedTopics.has(topic)) {
       meta.methods = methods
     }
