@@ -1596,9 +1596,9 @@ export class WalletClient extends Client {
   /**
    * Switches the account a connected dApp uses.
    *
-   * Over WalletConnect this resolves once the relay has the update. The dApp may be offline and
-   * switch later, and the wallet is not told if the dApp refuses the update. If it rejects, the
-   * stored permission is unchanged.
+   * Over WalletConnect this resolves once the relay has the update, not when the dApp has it. A dApp
+   * that is offline may switch later or never receive the update, and it may refuse it. The wallet
+   * is not told in either case. If this rejects, the stored permission is unchanged.
    */
   public async changeAccount(peerSenderId: string, account: ChangeAccountInput): Promise<void> {
     if (!account.address && !account.publicKey) {

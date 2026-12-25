@@ -796,7 +796,7 @@ export class WalletWalletConnectTransport extends Transport<
       signClient.session.getAll().find((entry) => entry.topic === topic)?.namespaces
     const previous = getNamespaces()
     // Do not wait for acknowledged(). The relay keeps the update for a dApp that is offline, so the
-    // dApp can still apply it after acknowledged() gave up. SignClient also loses an answer that
+    // dApp may still apply it after acknowledged() gave up. SignClient also loses an answer that
     // arrives before update() returns, and acknowledged() then waits five minutes for nothing.
     await signClient.update({ topic, namespaces })
     // update() also returns normally when the relay did not take the message. It then restores the
