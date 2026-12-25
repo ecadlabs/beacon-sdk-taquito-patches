@@ -1598,7 +1598,8 @@ export class WalletClient extends Client {
    *
    * Over WalletConnect this resolves once the relay has the update, not when the dApp has it. A dApp
    * that is offline may switch later or never receive the update, and it may refuse it. The wallet
-   * is not told in either case. If this rejects, the stored permission is unchanged.
+   * is not told in either case. If the update fails, this rejects and the stored permission is
+   * unchanged. Over P2P and PostMessage the permission is stored before the request is sent.
    */
   public async changeAccount(peerSenderId: string, account: ChangeAccountInput): Promise<void> {
     if (!account.address && !account.publicKey) {
