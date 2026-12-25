@@ -28,6 +28,7 @@ export interface MatrixSyncOptions {
   pollingTimeout?: number
   filter?: string
   signal?: AbortSignal
+  onRetryWaitChange?: (waiting: boolean) => void
 }
 
 /**
@@ -59,7 +60,8 @@ export class MatrixEventService {
           accessToken,
           timeoutMs:
             pollingTimeout !== undefined ? pollingTimeout + SYNC_TIMEOUT_GRACE_MS : undefined,
-          signal: options?.signal
+          signal: options?.signal,
+          onRetryWaitChange: options?.onRetryWaitChange
         }
       )
     )
