@@ -134,6 +134,7 @@ export class WalletClient extends Client {
   private readonly transportStatusUnsubs = new Map<ClientTransport, () => void>()
   private readonly peerListeners = new Map<(event: WalletPeerEvent) => void, () => void>()
   private readonly permissionListeners = new Map<PermissionListener, () => void>()
+  private permissionReplacement: Promise<void> = Promise.resolve()
   private readonly knownPeerPublicKeys = new Set<string>()
   private readonly knownPeersByPublicKey = new Map<string, ExtendedPeerInfo>()
   private readonly peersSeeded: Promise<void>
@@ -1592,6 +1593,14 @@ export class WalletClient extends Client {
     }
   }
 
+  /**
+   * Switches the account a connected dApp uses.
+   *
+   * Over WalletConnect this resolves once the relay has the update, not when the dApp has it. A dApp
+   * that is offline may switch later or never receive the update, and it may refuse it. The wallet
+   * is not told in either case. If the update fails, this rejects and the stored permission is
+   * unchanged. Over P2P and PostMessage the permission is stored before the request is sent.
+   */
   public async changeAccount(peerSenderId: string, account: ChangeAccountInput): Promise<void> {
     if (!account.address && !account.publicKey) {
       throw new Error('Address or PublicKey must be defined')
@@ -1648,7 +1657,23 @@ export class WalletClient extends Client {
     }
   }
 
-  private async replacePeerPermission(
+  // One replacement at a time. It takes several storage calls, so two that overlap could leave
+  // both permissions or lose one of another dApp.
+  private replacePeerPermission(
+    peerSenderId: string,
+    address: string,
+    walletType: NonNullable<ChangeAccountInput['walletType']>,
+    account: ChangeAccountInput
+  ): Promise<void> {
+    const replacement = this.permissionReplacement.then(() =>
+      this.writePeerPermission(peerSenderId, address, walletType, account)
+    )
+    this.permissionReplacement = replacement.catch(() => undefined)
+
+    return replacement
+  }
+
+  private async writePeerPermission(
     peerSenderId: string,
     address: string,
     walletType: NonNullable<ChangeAccountInput['walletType']>,

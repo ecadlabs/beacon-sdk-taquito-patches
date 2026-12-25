@@ -367,6 +367,7 @@ export class WalletWalletConnectTransport extends Transport<
   private readonly seenSessionRequests = new Set<string>()
   private readonly sessionMetaByTopic = new Map<string, SessionPeerMetadata>()
   private readonly topicByPeerPublicKey = new Map<string, string>()
+  private readonly sessionUpdates = new Map<string, Promise<void>>()
 
   private readonly onSessionProposalBound = (
     event: SignClientTypes.EventArguments['session_proposal']
@@ -534,6 +535,7 @@ export class WalletWalletConnectTransport extends Transport<
     this.sessionMetaByTopic.clear()
     this.topicByPeerPublicKey.clear()
     this.closedTopics.clear()
+    this.sessionUpdates.clear()
     this.relayerClosed = false
     this.signClient = undefined
     this.initPromise = undefined
@@ -732,20 +734,48 @@ export class WalletWalletConnectTransport extends Transport<
     return undefined
   }
 
-  public async updateSessionAccounts(
+  /**
+   * Sends the accounts of a session to the dApp. Resolves once the relay has the update, which can
+   * be before the dApp has it. Rejects if the relay does not confirm the update or the session ends
+   * first. SignClient may still send an unconfirmed update when its relay connection returns.
+   */
+  public updateSessionAccounts(
     topic: string,
     accounts: readonly WalletConnectAccountEntry[],
     scopes?: readonly PermissionScope[]
   ): Promise<void> {
     const generation = this.generation
+    // One update at a time. When a publish fails, SignClient restores the namespaces it found when
+    // that update started, and those can come from another update that failed too.
+    const send = () => this.sendSessionAccounts(generation, topic, accounts, scopes)
+    const update = this.sessionUpdates.get(topic)?.then(send) ?? send()
+    const settled = update.catch(() => undefined)
+    this.sessionUpdates.set(topic, settled)
+
+    return update.finally(() => {
+      if (this.sessionUpdates.get(topic) === settled) {
+        this.sessionUpdates.delete(topic)
+      }
+    })
+  }
+
+  private async sendSessionAccounts(
+    generation: number,
+    topic: string,
+    accounts: readonly WalletConnectAccountEntry[],
+    scopes?: readonly PermissionScope[]
+  ): Promise<void> {
+    // The caller stores the account when this resolves, so an ended session must reject.
+    const assertSessionOpen = () => {
+      if (generation !== this.generation || this.closedTopics.has(topic)) {
+        throw new Error('The WalletConnect session ended before the update was sent')
+      }
+    }
+    assertSessionOpen()
     const signClient = await this.ensureSignClient()
-    if (generation !== this.generation) {
-      return
-    }
+    assertSessionOpen()
     const meta = await this.getOrBuildSessionMeta(signClient, topic)
-    if (generation !== this.generation || this.closedTopics.has(topic)) {
-      return
-    }
+    assertSessionOpen()
     const formattedAccounts = formatNamespaceAccounts(accounts, meta.hasBeaconSdkVersion)
     const methods = scopes ? getGrantedMethods(scopes) : meta.methods
     const namespaces = {
@@ -762,8 +792,19 @@ export class WalletWalletConnectTransport extends Transport<
       throw new WalletConnectPairingRequiredError(topic, nonConforming)
     }
 
-    const { acknowledged } = await signClient.update({ topic, namespaces })
-    await acknowledged()
+    const getNamespaces = () =>
+      signClient.session.getAll().find((entry) => entry.topic === topic)?.namespaces
+    const previous = getNamespaces()
+    // Do not wait for acknowledged(). The relay keeps the update for a dApp that is offline, so the
+    // dApp may still apply it after acknowledged() gave up. SignClient also loses an answer that
+    // arrives before update() returns, and acknowledged() then waits five minutes for nothing.
+    await signClient.update({ topic, namespaces })
+    // update() also returns normally when the relay did not take the message. It then restores the
+    // previous namespaces.
+    const current = getNamespaces()
+    if (!current || current === previous) {
+      throw new Error('The relay did not confirm the WalletConnect session update')
+    }
     if (scopes && generation === this.generation && !this.closedTopics.has(topic)) {
       meta.methods = methods
     }

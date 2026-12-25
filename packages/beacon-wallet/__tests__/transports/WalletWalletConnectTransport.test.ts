@@ -26,6 +26,7 @@ import {
   parseJsonRpcErrorToBeaconError,
   serializeBeaconErrorToJsonRpcError
 } from '@ecadlabs/beacon-transport-walletconnect'
+import type { EngineTypes } from '@walletconnect/types'
 import {
   getInternalError,
   isConformingNamespaces,
@@ -81,7 +82,12 @@ const createMockSignClient = () => {
     reject: vi.fn().mockResolvedValue(undefined),
     respond: vi.fn().mockResolvedValue(undefined),
     emit: vi.fn().mockResolvedValue(undefined),
-    update: vi.fn().mockResolvedValue({ acknowledged: vi.fn().mockResolvedValue(undefined) }),
+    // Like sign-client: the session has the new namespaces when update() returns.
+    update: vi.fn(async ({ topic, namespaces }: EngineTypes.UpdateParams) => {
+      sessions.set(topic, { ...sessions.get(topic), namespaces })
+
+      return { acknowledged: vi.fn().mockResolvedValue(undefined) }
+    }),
     disconnect: vi.fn().mockResolvedValue(undefined),
     core: {
       relayer: {
@@ -1627,6 +1633,7 @@ describe('WalletWalletConnectTransport', () => {
         if (error) {
           throw new Error(error.message)
         }
+        currentSignClient.seedSession(topic, { ...session, namespaces })
 
         return { acknowledged: vi.fn().mockResolvedValue(undefined) }
       })
