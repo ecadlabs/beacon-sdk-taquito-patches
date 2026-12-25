@@ -134,6 +134,7 @@ export class WalletClient extends Client {
   private readonly transportStatusUnsubs = new Map<ClientTransport, () => void>()
   private readonly peerListeners = new Map<(event: WalletPeerEvent) => void, () => void>()
   private readonly permissionListeners = new Map<PermissionListener, () => void>()
+  private permissionReplacement: Promise<void> = Promise.resolve()
   private readonly knownPeerPublicKeys = new Set<string>()
   private readonly knownPeersByPublicKey = new Map<string, ExtendedPeerInfo>()
   private readonly peersSeeded: Promise<void>
@@ -1592,6 +1593,13 @@ export class WalletClient extends Client {
     }
   }
 
+  /**
+   * Switches the account a connected dApp uses.
+   *
+   * Over WalletConnect this resolves once the relay has the update. The dApp may be offline and
+   * switch later, and the wallet is not told if the dApp refuses the update. If it rejects, the
+   * stored permission is unchanged.
+   */
   public async changeAccount(peerSenderId: string, account: ChangeAccountInput): Promise<void> {
     if (!account.address && !account.publicKey) {
       throw new Error('Address or PublicKey must be defined')
@@ -1648,7 +1656,23 @@ export class WalletClient extends Client {
     }
   }
 
-  private async replacePeerPermission(
+  // One replacement at a time. It takes several storage calls, so two that overlap could leave
+  // both permissions or lose one of another dApp.
+  private replacePeerPermission(
+    peerSenderId: string,
+    address: string,
+    walletType: NonNullable<ChangeAccountInput['walletType']>,
+    account: ChangeAccountInput
+  ): Promise<void> {
+    const replacement = this.permissionReplacement.then(() =>
+      this.writePeerPermission(peerSenderId, address, walletType, account)
+    )
+    this.permissionReplacement = replacement.catch(() => undefined)
+
+    return replacement
+  }
+
+  private async writePeerPermission(
     peerSenderId: string,
     address: string,
     walletType: NonNullable<ChangeAccountInput['walletType']>,
